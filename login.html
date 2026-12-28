@@ -60,6 +60,19 @@
       padding: 0 12px;
       letter-spacing: 1px;
     }
+
+    .btn-guest {
+      margin-top: 12px;
+      background: #1a1a1a;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #ccc;
+    }
+
+    .btn-guest:hover {
+      background: #252525;
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.3);
+    }
   </style>
 </head>
 <body>
@@ -120,6 +133,11 @@
       <span id="btnText">Continue with Google</span>
     </button>
 
+    <!-- Guest Mode / Continue Without Account Button -->
+    <button id="guestLoginBtn" class="btn-submit btn-guest">
+      <span id="guestBtnText">Continue without an account</span>
+    </button>
+
     <div class="register-prompt">
       Don't have an operator tag? <a href="createaccount.html" id="registerBtn">Register Terminal</a>
     </div>
@@ -133,6 +151,15 @@
       window.addEventListener('mousemove', (e) => {
         glow.style.left = `${e.clientX}px`;
         glow.style.top = `${e.clientY}px`;
+      });
+    }
+
+    // Guest Mode Handler
+    const guestLoginBtn = document.getElementById('guestLoginBtn');
+    if (guestLoginBtn) {
+      guestLoginBtn.addEventListener('click', () => {
+        localStorage.setItem('isGuest', 'true');
+        window.location.href = "index.html";
       });
     }
 
