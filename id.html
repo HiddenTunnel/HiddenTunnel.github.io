@@ -223,8 +223,29 @@
 <body>
     <div class="noise"></div>
 
-    <!-- Dynamic Navigation Container (Loaded by navbar.js) -->
-    <div id="navbar-container"></div>
+    <!-- Desktop Header Navigation -->
+    <header>
+        <nav>
+            <div class="brand-container">
+                <a href="id.html" class="desktop-profile-btn flicker-light" title="View Profile">
+                    <img src="assets/svg/user.svg" alt="Profile ID" id="desktopProfilePic">
+                </a>
+                <a href="index.html" class="logo flicker-light">UNDERGROUND <span>CHAT</span></a>
+            </div>
+
+            <ul class="desktop-nav">
+                <li><a href="index.html"><img src="assets/svg/home.svg" class="nav-icon" alt="Home"><span>Home</span></a></li>
+                <li><a href="user.html"><img src="assets/svg/chat.svg" class="nav-icon" alt="Chats"><span>Chats</span></a></li>
+                <li><a href="friends.html"><img src="assets/svg/friends.svg" class="nav-icon" alt="Friends"><span>Friends</span></a></li>
+                <li><a href="notification.html"><img src="assets/svg/notification.svg" class="nav-icon" alt="Notifications"><span>Notifications</span></a></li>
+                <li><a href="settings.html"><img src="assets/svg/setting.svg" class="nav-icon" alt="Settings"><span>Settings</span></a></li>
+            </ul>
+
+            <div class="header-actions">
+                <div class="nav-btn"><a href="user.html" class="join flicker-light">Enter Tunnel</a></div>
+            </div>
+        </nav>
+    </header>
 
     <div class="id-wrapper">
         <div class="id-card">
@@ -295,6 +316,14 @@
         const auth = getAuth(app);
 
         const currentUserId = localStorage.getItem("ug_current_user_id");
+        const AVATAR_CACHE_KEY = "ug_user_avatar_cache";
+
+        function addCacheBuster(url) {
+            if (!url) return DEFAULT_AVATAR;
+            if (url.startsWith("data:image/")) return url;
+            const separator = url.includes("?") ? "&" : "?";
+            return `${url}${separator}v=${Date.now()}`;
+        }
 
         onAuthStateChanged(auth, (user) => {
             const uid = user ? user.uid : currentUserId;
@@ -323,7 +352,11 @@
                         phoneElement.innerHTML = `Not Added <a href="createaccount.html" class="add-phone-link">(+ Add)</a>`;
                     }
 
-                    document.getElementById("displayPhoto").src = data.photo || data.avatar || DEFAULT_AVATAR;
+                    const photoUrl = data.photo || data.photoURL || data.avatar || user?.photoURL || DEFAULT_AVATAR;
+                    document.getElementById("displayPhoto").src = addCacheBuster(photoUrl);
+                    const desktopProfilePic = document.getElementById("desktopProfilePic");
+                    if (desktopProfilePic) desktopProfilePic.src = addCacheBuster(photoUrl);
+                    localStorage.setItem(AVATAR_CACHE_KEY, photoUrl);
                 } else {
                     alert("Profile not found.");
                     window.location.href = "createaccount.html";
@@ -333,9 +366,6 @@
             });
         });
     </script>
-
-    <!-- Bottom/Desktop Nav Injector -->
-    <script src="navbar.js"></script>
 
     <!-- Mobile Bottom Nav -->
     <div id="bottom-nav-container"></div>
@@ -349,5 +379,6 @@
                 });
         }
     </script>
+<script type="module" src="theme.js"></script>
 </body>
 </html>
