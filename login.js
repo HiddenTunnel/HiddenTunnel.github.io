@@ -12,8 +12,13 @@ import {
 
 import {
     getFirestore,
+    collection,
     doc,
-    getDoc
+    getDoc,
+    getDocs,
+    query,
+    where,
+    updateDoc
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 
@@ -40,14 +45,14 @@ const googleLoginBtn = document.getElementById("googleLoginBtn");
 const btnText = document.getElementById("btnText");
 
 const idLoginForm = document.getElementById("idLoginForm");
-const versityIdInput = document.getElementById("versityId");
+const usernameInput = document.getElementById("username");
 const passwordInput = document.getElementById("password");
 
 let isProcessing = false;
 
 
 // -----------------------------------------
-// Versity ID → Firebase internal email
+// Username lookup keeps existing Firebase email/password credentials intact.
 // -----------------------------------------
 
 function makeLoginEmail(versityId) {
@@ -60,8 +65,6 @@ function makeLoginEmail(versityId) {
 // -----------------------------------------
 
 async function checkAndRouteUser(user) {
-
-    if (isProcessing) return;
 
     isProcessing = true;
 
@@ -129,7 +132,7 @@ onAuthStateChanged(auth, (user) => {
 
 
 // -----------------------------------------
-// VERSITY ID + PASSWORD LOGIN
+// USERNAME + PASSWORD LOGIN
 // -----------------------------------------
 
 idLoginForm.addEventListener("submit", async (e) => {
@@ -138,25 +141,17 @@ idLoginForm.addEventListener("submit", async (e) => {
 
     if (isProcessing) return;
 
-    const versityId = versityIdInput.value.trim();
+    const username = usernameInput.value.trim();
+    const normalizedUsername = username.toLocaleLowerCase();
     const password = passwordInput.value;
 
-    // IUBAT ID format
-    if (!/^262060\d{2}$/.test(versityId)) {
-
-        alert(
-            "Invalid Versity ID!\n\n" +
-            "ID must start with 262060 followed by 2 digits."
-        );
-
+    if (!username || username.length > 50) {
+        alert("Enter your username (up to 50 characters).");
         return;
     }
 
-
     if (password.length < 6) {
-
         alert("Password must be at least 6 characters.");
-
         return;
     }
 
@@ -179,16 +174,50 @@ idLoginForm.addEventListener("submit", async (e) => {
         );
 
 
-        const loginEmail =
-            makeLoginEmail(versityId);
+        const usersRef = collection(db, "users");
+        let matches = await getDocs(query(usersRef, where("usernameLower", "==", normalizedUsername)));
 
+        if (matches.empty) {
+            matches = await getDocs(query(usersRef, where("username", "==", username)));
+        }
+        let migratingLegacyUsername = false;
+        if (matches.empty) {
+            matches = await getDocs(query(usersRef, where("fullName", "==", username)));
+            migratingLegacyUsername = !matches.empty;
+        }
+        if (matches.empty) {
+            throw Object.assign(new Error("Username not found."), { code: "auth/user-not-found" });
+        }
+        if (matches.size > 1) {
+            throw new Error("More than one account matches this username. Contact support to resolve it.");
+        }
 
-        const result =
-            await signInWithEmailAndPassword(
-                auth,
-                loginEmail,
-                password
-            );
+        const profile = matches.docs[0].data();
+        if (migratingLegacyUsername && profile.username) {
+            throw Object.assign(new Error("This account already has a username. Enter that username to log in."), { code: "auth/user-not-found" });
+        }
+        const loginEmail = profile.authEmail || (profile.versityId ? makeLoginEmail(profile.versityId) : "");
+        if (!loginEmail) {
+            throw new Error("This account is not configured for username and password sign-in. Try Google sign-in or contact support.");
+        }
+
+        const result = await signInWithEmailAndPassword(
+            auth,
+            loginEmail,
+            password
+        );
+
+        if (migratingLegacyUsername || (profile.username && !profile.usernameLower)) {
+            const canonicalUsername = migratingLegacyUsername ? username : profile.username;
+            try {
+                await updateDoc(matches.docs[0].ref, {
+                    username: canonicalUsername,
+                    usernameLower: canonicalUsername.toLocaleLowerCase()
+                });
+            } catch (error) {
+                console.error("Could not save the legacy username:", error);
+            }
+        }
 
 
         localStorage.setItem(
@@ -207,7 +236,7 @@ idLoginForm.addEventListener("submit", async (e) => {
     } catch (error) {
 
         console.error(
-            "Versity ID Login Error:",
+            "Username Login Error:",
             error
         );
 
@@ -217,7 +246,7 @@ idLoginForm.addEventListener("submit", async (e) => {
         loginButton.disabled = false;
 
         loginButton.textContent =
-            "LOGIN WITH ID";
+            "LOGIN WITH USERNAME";
 
 
         if (
@@ -227,7 +256,7 @@ idLoginForm.addEventListener("submit", async (e) => {
         ) {
 
             alert(
-                "Invalid Versity ID or password."
+                "Invalid username or password."
             );
 
         } else {

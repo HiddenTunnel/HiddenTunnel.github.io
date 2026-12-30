@@ -4,6 +4,7 @@
 :root {
   --green: #3fa9a9; --orange: #FF6138; --red: #FF4D4D; --bg: #000000;
   --site-background-image: url('assets/pic/mobile_background.jpg');
+  --site-background-image-desktop: url('assets/pic/desktop_background.jpg');
   --logo-color: #ffffff; --logo-glow-color: #3fa9a9; --logo-glow-size: 12px;
   --mobile-nav-background: #050505; --mobile-nav-active: #3fa9a9; --mobile-nav-inactive: #777777;
   --nav-bg: rgba(0,0,0,.85); --card-bg: #0d0d0d; --border-color: rgba(63,169,169,.15);
@@ -13,7 +14,7 @@
 
 /* Background & flicker */
 html::before { content: ""; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -2; background: var(--bg) var(--site-background-image) no-repeat center center; background-size: cover; pointer-events: none; transition: opacity .05s ease, filter .05s ease; will-change: opacity, filter; }
-@media (min-width: 769px) or (orientation: landscape) { html::before { background-image: url('assets/pic/desktop_background.jpg'); } }
+@media (min-width: 769px) or (orientation: landscape) { html::before { background-image: var(--site-background-image-desktop); } }
 body.power-flicker .flicker-light { animation: elementFlicker .15s cubic-bezier(.36,.07,.19,.97) infinite alternate; }
 @keyframes elementFlicker {
   0% { opacity: 1; filter: brightness(1.6) drop-shadow(0 0 18px var(--green)); }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Underground Chat</title>
     <meta name="theme-color" content="#000000">
     
@@ -30,22 +30,27 @@
         }
 
         body {
+            height: 100%;
+            overflow: hidden;
             background-color: var(--bg);
             color: #fff;
             font-family: 'Outfit', sans-serif;
             background-image: radial-gradient(circle at 50% 0%, #0d2525 0%, #000000 70%);
         }
 
+        body::before,
+        body::after {
+            display: none;
+        }
+
         .chat-container {
             width: 100%;
-            max-width: 700px;
+            max-width: 1120px;
+            height: 100vh;
             height: 100dvh;
             margin: 0 auto;
             background: #080808;
-            border: none;
-            border-radius: 0;
             display: flex;
-            flex-direction: column;
             overflow: hidden;
             position: fixed;
             top: 0;
@@ -55,11 +60,22 @@
             z-index: 10;
         }
 
+        .friends-sidebar {
+            display: none;
+        }
+
+        .chat-main {
+            min-width: 0;
+            min-height: 0;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
         .chat-header {
-            height: 60px;
+            min-height: 60px;
             flex-shrink: 0;
-            background: rgba(10, 10, 10, 0.95);
-            backdrop-filter: blur(10px);
+            background: #0a0a0a;
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
             display: flex;
             align-items: center;
@@ -113,12 +129,15 @@
 
         .chat-messages {
             flex: 1;
+            min-height: 0;
             overflow-y: auto;
             padding: 16px;
             display: flex;
             flex-direction: column;
             gap: 12px;
-            scroll-behavior: smooth;
+            scroll-behavior: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
         }
 
         .message-bubble {
@@ -129,7 +148,8 @@
             line-height: 1.4;
             word-wrap: break-word;
             position: relative;
-            animation: fadeIn 0.2s ease;
+            animation: fadeIn 0.12s ease-out;
+            contain: content;
         }
 
         @keyframes fadeIn {
@@ -192,7 +212,8 @@
             color: #fff;
             font-size: 0.9rem;
             outline: none;
-            transition: border-color 0.2s ease;
+            transition: border-color 0.15s ease;
+            font-size: 16px;
         }
 
         .chat-input-form input:focus {
@@ -314,8 +335,167 @@
             transform: scale(0.96);
         }
 
+        .friend-list-heading {
+            padding: 22px 18px 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .friend-list-heading h2 {
+            color: #fff;
+            font-size: 1.05rem;
+            letter-spacing: 0.02em;
+        }
+
+        .friend-list-heading p {
+            margin-top: 4px;
+            color: #858585;
+            font-size: 0.78rem;
+        }
+
+        .friend-search {
+            width: calc(100% - 28px);
+            margin: 14px;
+            padding: 11px 13px;
+            color: #fff;
+            background: #111;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            outline: none;
+            font: inherit;
+        }
+
+        .friend-search:focus {
+            border-color: var(--green);
+        }
+
+        .friend-list {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 0 8px 12px;
+            overscroll-behavior: contain;
+        }
+
+        .friend-item {
+            display: flex;
+            width: 100%;
+            align-items: center;
+            gap: 11px;
+            padding: 10px;
+            border: 0;
+            border-radius: 11px;
+            color: inherit;
+            background: transparent;
+            text-align: left;
+            cursor: pointer;
+            font: inherit;
+            transition: background-color 0.15s ease;
+        }
+
+        .friend-item:hover,
+        .friend-item.active {
+            background: rgba(63, 169, 169, 0.13);
+        }
+
+        .friend-item.active {
+            box-shadow: inset 2px 0 var(--green);
+        }
+
+        .friend-avatar {
+            width: 40px;
+            height: 40px;
+            flex: 0 0 40px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #181818;
+        }
+
+        .friend-copy {
+            min-width: 0;
+        }
+
+        .friend-copy strong,
+        .friend-copy span {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .friend-copy strong {
+            font-size: 0.88rem;
+            font-weight: 600;
+        }
+
+        .friend-copy span {
+            margin-top: 3px;
+            color: #858585;
+            font-size: 0.75rem;
+        }
+
+        .friend-empty {
+            padding: 14px 10px;
+            color: #858585;
+            font-size: 0.82rem;
+            line-height: 1.45;
+        }
+
+        .friend-switch {
+            display: none;
+            width: 34px;
+            height: 34px;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 50%;
+            color: #ccc;
+            background: #111;
+            cursor: pointer;
+        }
+
+        @media (min-width: 769px) {
+            .chat-container {
+                top: 4vh;
+                bottom: 4vh;
+                height: 92vh;
+                height: 92dvh;
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                border-radius: 18px;
+                box-shadow: 0 24px 80px rgba(0, 0, 0, 0.48);
+            }
+
+            .friends-sidebar {
+                width: 285px;
+                flex: 0 0 285px;
+                display: flex;
+                flex-direction: column;
+                background: #090909;
+                border-right: 1px solid rgba(255, 255, 255, 0.08);
+            }
+
+            .friend-switch {
+                display: inline-flex;
+            }
+
+            .chat-header-left {
+                min-width: 0;
+            }
+
+            .peer-info-trigger {
+                min-width: 0;
+            }
+
+            .peer-info h3 {
+                max-width: min(36vw, 360px);
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+        }
+
         @media (max-width: 768px) {
             html, body {
+                width: 100%;
                 height: 100%;
                 overflow: hidden;
             }
@@ -323,12 +503,13 @@
             .chat-container {
                 height: 100dvh;
                 width: 100%;
+                max-width: none;
                 border-radius: 0;
                 margin: 0;
             }
 
             .chat-header {
-                height: 60px;
+                min-height: 60px;
                 flex-shrink: 0;
             }
 
@@ -340,7 +521,11 @@
 
             .chat-input-wrapper {
                 flex-shrink: 0;
-                padding-bottom: env(safe-area-inset-bottom);
+                padding-bottom: calc(12px + env(safe-area-inset-bottom));
+            }
+
+            .message-bubble {
+                max-width: 88%;
             }
         }
     </style>
@@ -348,6 +533,17 @@
 <body>
 
     <div class="chat-container">
+        <aside class="friends-sidebar" aria-label="Recent conversations">
+            <div class="friend-list-heading">
+                <h2>Conversations</h2>
+                <p>Pick a chat or search your friends</p>
+            </div>
+            <input id="friendSearch" class="friend-search" type="search" placeholder="Search friends..." autocomplete="off" aria-label="Search friends">
+            <div class="friend-list" id="friendList" aria-live="polite">
+                <p class="friend-empty">Loading conversations...</p>
+            </div>
+        </aside>
+        <section class="chat-main" aria-label="Chat conversation">
         <!-- Chat Header -->
         <div class="chat-header">
             <div class="chat-header-left">
@@ -362,6 +558,10 @@
                     </div>
                 </div>
             </div>
+            <div class="chat-switches" aria-label="Switch conversation">
+                <button class="friend-switch" id="previousFriend" type="button" aria-label="Previous conversation">&#8592;</button>
+                <button class="friend-switch" id="nextFriend" type="button" aria-label="Next conversation">&#8594;</button>
+            </div>
         </div>
 
         <!-- Chat Messages Area -->
@@ -372,7 +572,7 @@
         <!-- Chat Input Form -->
         <div class="chat-input-wrapper">
             <form class="chat-input-form" id="chatForm">
-                <input type="text" id="messageInput" placeholder="Write a message..." autocomplete="off" required>
+                <input type="text" id="messageInput" placeholder="Write a message..." autocomplete="off" enterkeyhint="send" required>
                 <button type="submit" class="send-btn" id="sendBtn">
                     <svg viewBox="0 0 24 24">
                         <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
@@ -380,6 +580,7 @@
                 </button>
             </form>
         </div>
+        </section>
     </div>
 
     <!-- Peer Profile Modal -->
@@ -402,6 +603,7 @@
         import { 
             getFirestore, 
             collection, 
+            getDocs,
             addDoc, 
             query, 
             orderBy, 
@@ -411,7 +613,8 @@
             getDoc, 
             setDoc, 
             updateDoc, 
-            arrayRemove 
+            arrayRemove,
+            where
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
         import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
@@ -430,6 +633,7 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         const auth = getAuth(app);
+        const defaultAvatar = "assets/svg/user.svg";
 
         const urlParams = new URLSearchParams(window.location.search);
         const chatId = urlParams.get('chatId');
@@ -443,6 +647,10 @@
         const peerAvatar = document.getElementById('peerAvatar');
         const backBtn = document.getElementById('backBtn');
         const peerInfoTrigger = document.getElementById('peerInfoTrigger');
+        const friendList = document.getElementById('friendList');
+        const friendSearch = document.getElementById('friendSearch');
+        const previousFriend = document.getElementById('previousFriend');
+        const nextFriend = document.getElementById('nextFriend');
 
         const profileModal = document.getElementById('profileModal');
         const closeModalBtn = document.getElementById('closeModalBtn');
@@ -456,6 +664,9 @@
         let isPeerDeleted = false;
         let lastSenderId = null;
         let unsubscribeSnapshot = null;
+        let unsubscribeFriends = null;
+        let friends = [];
+        let users = [];
         let isSending = false;
 
         backBtn.onclick = () => window.location.href = "user.html";
@@ -488,6 +699,7 @@
                 }
                 await fetchCurrentUserProfile();
                 await loadPeerInfo();
+                listenFriends();
                 listenMessages();
             } else {
                 window.location.href = "login.html";
@@ -550,14 +762,168 @@
             }
         }
 
-        function listenMessages() {
+        async function listenFriends() {
             try {
-                updateDoc(doc(db, "chats", chatId), {
-                    unreadBy: arrayRemove(currentUserId)
-                });
-            } catch (err) {
-                console.warn("Could not clear unreadBy status:", err);
+                const userSnapshot = await getDocs(collection(db, "users"));
+                users = userSnapshot.docs
+                    .filter((userDoc) => userDoc.id !== currentUserId && userDoc.data().deleted !== true)
+                    .map((userDoc) => ({ uid: userDoc.id, profile: userDoc.data() }));
+            } catch (error) {
+                console.error("Could not load users for the conversation list:", error);
+                friendList.innerHTML = '<p class="friend-empty">Could not load people. Please try again.</p>';
+                return;
             }
+
+            const chatsRef = collection(db, "chats");
+            const friendsQuery = query(chatsRef, where("members", "array-contains", currentUserId));
+            unsubscribeFriends = onSnapshot(friendsQuery, (snapshot) => {
+                const recentChats = snapshot.docs
+                    .map((chatDoc) => ({ id: chatDoc.id, data: chatDoc.data() }))
+                    .filter(({ data }) => Array.isArray(data.members) && data.members.length === 2)
+                    .map(({ id, data }) => ({
+                        uid: data.members.find((memberId) => memberId !== currentUserId),
+                        chatId: id,
+                        lastMessage: data.lastMessage || "Start a conversation",
+                        updatedAt: data.updatedAt?.toMillis?.() || 0
+                    }))
+                    .filter((friend) => friend.uid)
+                    .sort((a, b) => b.updatedAt - a.updatedAt);
+
+                const chatsByUid = new Map(recentChats.map((friend) => [friend.uid, friend]));
+                friends = users.map(({ uid, profile }) => {
+                    const recentChat = chatsByUid.get(uid);
+                    return {
+                        uid,
+                        chatId: recentChat?.chatId || null,
+                        lastMessage: recentChat?.lastMessage || "Start a conversation",
+                        name: profile.fullName || profile.name || profile.displayName || profile.username || `User (${uid.slice(0, 5)})`,
+                        versityId: profile.versityId || profile.studentId || "",
+                        avatar: profile.photo || profile.photoURL || profile.avatar || defaultAvatar,
+                        updatedAt: recentChat?.updatedAt || 0
+                    };
+                }).sort((a, b) => b.updatedAt - a.updatedAt || a.name.localeCompare(b.name));
+                renderFriendList();
+                updateFriendSwitches();
+            }, (error) => {
+                console.error("Conversation listener failed:", error);
+                if (users.length === 0) {
+                    friendList.innerHTML = '<p class="friend-empty">Could not load people. Please try again.</p>';
+                }
+            });
+        }
+
+        function renderFriendList() {
+            const searchTerm = friendSearch.value.trim().toLocaleLowerCase();
+            const matchingFriends = friends.filter((friend) =>
+                `${friend.name} ${friend.versityId} ${friend.lastMessage}`.toLocaleLowerCase().includes(searchTerm)
+            );
+            friendList.replaceChildren();
+
+            if (matchingFriends.length === 0) {
+                const message = document.createElement("p");
+                message.className = "friend-empty";
+                message.textContent = friends.length
+                    ? "No people match your search."
+                    : users.length ? "No other users found." : "Loading people...";
+                friendList.appendChild(message);
+                return;
+            }
+
+            const fragment = document.createDocumentFragment();
+            matchingFriends.forEach((friend) => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = `friend-item${friend.uid === peerUid ? " active" : ""}`;
+                button.setAttribute("aria-current", friend.uid === peerUid ? "page" : "false");
+
+                const avatar = document.createElement("img");
+                avatar.className = "friend-avatar";
+                avatar.src = friend.avatar;
+                avatar.alt = "";
+                avatar.loading = "lazy";
+                avatar.addEventListener("error", () => {
+                    avatar.src = defaultAvatar;
+                }, { once: true });
+
+                const copy = document.createElement("span");
+                copy.className = "friend-copy";
+                const name = document.createElement("strong");
+                name.textContent = friend.name;
+                const preview = document.createElement("span");
+                preview.textContent = friend.versityId || friend.lastMessage;
+                copy.append(name, preview);
+                button.append(avatar, copy);
+                button.addEventListener("click", () => openFriend(friend));
+                fragment.appendChild(button);
+            });
+            friendList.appendChild(fragment);
+        }
+
+        async function openFriend(friend) {
+            let targetChatId = friend.chatId;
+            if (!targetChatId) {
+                targetChatId = currentUserId < friend.uid
+                    ? `${currentUserId}_${friend.uid}`
+                    : `${friend.uid}_${currentUserId}`;
+                try {
+                    await setDoc(doc(db, "chats", targetChatId), {
+                        chatId: targetChatId,
+                        members: [currentUserId, friend.uid],
+                        lastMessage: "",
+                        lastSenderId: "",
+                        isRead: true,
+                        updatedAt: serverTimestamp()
+                    }, { merge: true });
+                } catch (error) {
+                    console.error("Could not start conversation:", error);
+                    alert("Could not start this conversation. Please try again.");
+                    return;
+                }
+            }
+            window.location.href = `chat.html?chatId=${encodeURIComponent(targetChatId)}&peerUid=${encodeURIComponent(friend.uid)}`;
+        }
+
+        function updateFriendSwitches() {
+            const canSwitch = friends.length > 1;
+            previousFriend.disabled = !canSwitch;
+            nextFriend.disabled = !canSwitch;
+            previousFriend.title = canSwitch ? "Previous conversation" : "No other conversations";
+            nextFriend.title = canSwitch ? "Next conversation" : "No other conversations";
+        }
+
+        function switchFriend(direction) {
+            if (friends.length < 2) return;
+            const currentIndex = friends.findIndex((friend) => friend.uid === peerUid);
+            if (currentIndex < 0) return;
+            const nextIndex = (currentIndex + direction + friends.length) % friends.length;
+            openFriend(friends[nextIndex]);
+        }
+
+        friendSearch.addEventListener("input", renderFriendList);
+        previousFriend.addEventListener("click", () => switchFriend(-1));
+        nextFriend.addEventListener("click", () => switchFriend(1));
+
+        let swipeStart = null;
+        chatMessages.addEventListener("pointerdown", (event) => {
+            if (event.isPrimary && (event.pointerType === "touch" || event.button === 0)) {
+                swipeStart = { x: event.clientX, y: event.clientY };
+            }
+        });
+        chatMessages.addEventListener("pointerup", (event) => {
+            if (!swipeStart) return;
+            const deltaX = event.clientX - swipeStart.x;
+            const deltaY = event.clientY - swipeStart.y;
+            swipeStart = null;
+            if (Math.abs(deltaX) > 85 && Math.abs(deltaY) < 65 && !window.getSelection()?.toString()) {
+                switchFriend(deltaX < 0 ? 1 : -1);
+            }
+        });
+        chatMessages.addEventListener("pointercancel", () => { swipeStart = null; });
+
+        function listenMessages() {
+            updateDoc(doc(db, "chats", chatId), {
+                unreadBy: arrayRemove(currentUserId)
+            }).catch((err) => console.warn("Could not clear unreadBy status:", err));
 
             const msgsRef = collection(db, "chats", chatId, "messages");
             const q = query(msgsRef, orderBy("timestamp", "asc"));
@@ -565,11 +931,15 @@
             let initialLoad = true;
 
             unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
+                const shouldStickToBottom = chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 120;
+                const fragment = document.createDocumentFragment();
+                let addedMessage = false;
                 snapshot.docChanges().forEach((change) => {
                     const msg = change.doc.data();
 
                     if (change.type === "added") {
-                        renderMessage(msg);
+                        fragment.appendChild(renderMessage(msg));
+                        addedMessage = true;
 
                         if (
                             !initialLoad &&
@@ -582,9 +952,11 @@
                     }
                 });
 
-                const atBottom = chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 120;
-                if (atBottom || chatMessages.children.length <= 1) {
-                    chatMessages.scrollTop = chatMessages.scrollHeight;
+                if (addedMessage) {
+                    chatMessages.appendChild(fragment);
+                }
+                if (addedMessage && (shouldStickToBottom || initialLoad)) {
+                    requestAnimationFrame(() => { chatMessages.scrollTop = chatMessages.scrollHeight; });
                 }
 
                 initialLoad = false;
@@ -621,7 +993,7 @@
                 <span class="msg-time">${timeStr}</span>
             `;
 
-            chatMessages.appendChild(bubble);
+            return bubble;
         }
 
         chatForm.addEventListener('submit', async (e) => {
@@ -675,6 +1047,9 @@
         window.addEventListener("beforeunload", () => {
             if (unsubscribeSnapshot) {
                 unsubscribeSnapshot();
+            }
+            if (unsubscribeFriends) {
+                unsubscribeFriends();
             }
         });
 

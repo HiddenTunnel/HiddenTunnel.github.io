@@ -83,6 +83,12 @@
             border-color: var(--green, #3FA9A9);
         }
 
+        .input-group .input-hint {
+            color: #888;
+            font-size: 0.75rem;
+            line-height: 1.4;
+        }
+
         .photo-upload-wrapper {
             display: flex;
             flex-direction: column;
@@ -180,8 +186,8 @@
     </header>
 
     <main class="form-container">
-        <h1>COMPLETE <span>PROFILE</span></h1>
-        <p>Set up your underground identity details</p>
+        <h1>CREATE YOUR <span>ACCOUNT</span></h1>
+        <p>Choose a username to use whenever you log in</p>
 
         <form id="createAccountForm">
             <div class="photo-upload-wrapper">
@@ -196,6 +202,12 @@
             <div class="input-group">
                 <label for="fullName">Full Name</label>
                 <input type="text" id="fullName" placeholder="Enter Full Name" required>
+            </div>
+
+            <div class="input-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" placeholder="Choose a username" minlength="3" maxlength="20" pattern="[A-Za-z0-9._]{3,20}" title="Use 3–20 letters, numbers, periods, or underscores" autocomplete="username" autocapitalize="none" required>
+                <span class="input-hint">3–20 letters, numbers, periods, or underscores. This is your login name.</span>
             </div>
 
             <div class="input-group">
@@ -214,11 +226,12 @@
             </div>
 
             <div class="input-group">
-                <label for="versityId">Put Your IUBAT VERSITY ID</label>
-                <input type="text" id="versityId" placeholder="e.g. 26206012" maxlength="8" minlength="8" pattern="[0-9]{8}" title="ID must be exactly 8 digits" required>
+                <label for="versityId">IUBAT Student ID</label>
+                <input type="text" id="versityId" placeholder="Optional" maxlength="8" pattern="[0-9]{8}" title="If provided, enter exactly 8 digits">
+                <span class="input-hint">Optional profile information. Your username is used to log in.</span>
             </div>
 
-            <button type="submit" id="submitBtn" class="submit-btn">GENERATE ID CARD</button>
+            <button type="submit" id="submitBtn" class="submit-btn">CREATE ACCOUNT</button>
         </form>
     </main>
 
@@ -266,6 +279,7 @@
         const imagePreview = document.getElementById('imagePreview');
         const previewPlaceholder = document.getElementById('previewPlaceholder');
         const fullNameInput = document.getElementById('fullName');
+        const usernameInput = document.getElementById('username');
         const emailInput = document.getElementById('email');
         const passwordInput = document.getElementById('password');
         const passwordGroup = document.getElementById('passwordGroup');
@@ -294,6 +308,7 @@
                     if (profileSnap.exists()) {
                         const profile = profileSnap.data();
                         if (profile.fullName) fullNameInput.value = profile.fullName;
+                        if (profile.username) usernameInput.value = profile.username;
                         if (profile.versityId) document.getElementById("versityId").value = profile.versityId;
                         if (profile.phone) document.getElementById("phone").value = profile.phone;
                         const existingPhoto = profile.photo || profile.photoURL || profile.avatar || user.photoURL;
@@ -356,14 +371,14 @@
                 imagePreview.style.display = "block";
                 previewPlaceholder.style.display = "none";
                 submitBtn.disabled = false;
-                submitBtn.textContent = "GENERATE ID CARD";
+                submitBtn.textContent = "CREATE ACCOUNT";
 
             } catch (error) {
                 console.error(error);
                 alert(error.message);
                 previewPlaceholder.textContent = "Click to upload photo";
                 submitBtn.disabled = false;
-                submitBtn.textContent = "GENERATE ID CARD";
+                submitBtn.textContent = "CREATE ACCOUNT";
             }
         });
 
@@ -371,37 +386,69 @@
             e.preventDefault();
             const submitBtn = document.getElementById('submitBtn');
             const versityId = document.getElementById('versityId').value.trim();
+            const username = usernameInput.value.trim();
+            const usernameLower = username.toLocaleLowerCase();
 
-            const isValidIubatFormat = /^\d{8}$/.test(versityId);
-            if (!isValidIubatFormat) {
-                alert("Invalid ID! Versity ID must be exactly 8 digits.");
+            if (!/^[A-Za-z0-9._]{3,20}$/.test(username)) {
+                alert("Username must be 3–20 characters and use only letters, numbers, periods, or underscores.");
                 return;
             }
 
-            submitBtn.textContent = "CHECKING ID AVAILABILITY...";
+            if (versityId && !/^\d{8}$/.test(versityId)) {
+                alert("Student ID must be exactly 8 digits, or leave it blank.");
+                return;
+            }
+
+            submitBtn.textContent = "CHECKING ACCOUNT DETAILS...";
             submitBtn.disabled = true;
 
             try {
                 let currentUser = auth.currentUser;
 
-                const q = query(
-                    collection(db, "users"), 
-                    where("versityId", "==", versityId)
+                const usernameQuery = query(
+                    collection(db, "users"),
+                    where("usernameLower", "==", usernameLower)
                 );
-                const querySnapshot = await getDocs(q);
+                const legacyUsernameQuery = query(
+                    collection(db, "users"),
+                    where("username", "==", username)
+                );
+                const lookups = [
+                    getDocs(usernameQuery),
+                    getDocs(legacyUsernameQuery)
+                ];
+                if (versityId) {
+                    lookups.push(getDocs(query(
+                        collection(db, "users"),
+                        where("versityId", "==", versityId)
+                    )));
+                }
+                const [usernameSnapshot, legacyUsernameSnapshot, studentIdSnapshot] = await Promise.all(lookups);
 
-                const isDuplicate = querySnapshot.docs.some(doc => doc.id !== (currentUser ? currentUser.uid : ""));
+                const matchingUsernameIds = new Set([
+                    ...usernameSnapshot.docs.map(doc => doc.id),
+                    ...legacyUsernameSnapshot.docs.map(doc => doc.id)
+                ]);
+                const isUsernameTaken = [...matchingUsernameIds].some(id => id !== (currentUser ? currentUser.uid : ""));
+                const isDuplicate = studentIdSnapshot?.docs.some(doc => doc.id !== (currentUser ? currentUser.uid : "")) || false;
 
                 if (isDuplicate) {
-                    alert("This Versity ID is already registered by another account! Please enter a unique ID.");
-                    submitBtn.textContent = "GENERATE ID CARD";
+                    alert("This student ID is already linked to another account. Please enter a unique ID.");
+                    submitBtn.textContent = "CREATE ACCOUNT";
+                    submitBtn.disabled = false;
+                    return;
+                }
+
+                if (isUsernameTaken) {
+                    alert("That username is already taken. Please choose another one.");
+                    submitBtn.textContent = "CREATE ACCOUNT";
                     submitBtn.disabled = false;
                     return;
                 }
 
                 if (!isGoogleUser && !currentUser) {
                     submitBtn.textContent = "CREATING AUTH ACCOUNT...";
-                    const internalEmail = `${versityId}@hiddentunnel.local`;
+                    const internalEmail = `${usernameLower}@hiddentunnel.local`;
                     const password = passwordInput.value;
                     
                     const userCredential = await createUserWithEmailAndPassword(auth, internalEmail, password);
@@ -412,6 +459,9 @@
 
                 const profileData = {
                     fullName: fullNameInput.value.trim(),
+                    username: username,
+                    usernameLower: usernameLower,
+                    authEmail: currentUser.email?.endsWith("@hiddentunnel.local") ? currentUser.email : "",
                     email: emailInput.value.trim(),
                     phone: document.getElementById('phone').value.trim() || "",
                     versityId: versityId,
@@ -439,7 +489,7 @@
                 console.error("Firebase Error:", error);
                 alert("Error: " + error.message);
 
-                submitBtn.textContent = "GENERATE ID CARD";
+                submitBtn.textContent = "CREATE ACCOUNT";
                 submitBtn.disabled = false;
             }
         });

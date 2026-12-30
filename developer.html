@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="style.css">
 
   <style>
-    .dev-container { max-width: 1000px; margin: 100px auto 40px auto; padding: 0 20px; position: relative; z-index: 10; }
+    .dev-container { width: min(1240px, 100%); margin: clamp(36px, 7vh, 76px) auto 40px; padding: 0 24px; position: relative; z-index: 10; }
     .dev-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; border-left: 4px solid var(--orange, #FF7A00); padding-left: 14px; }
     .dev-header h1 { font-size: 1.8rem; font-weight: 900; text-transform: uppercase; color: #fff; }
     .dev-section { background: #0a0a0a; border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 20px; margin-bottom: 30px; }
@@ -27,6 +27,9 @@
     .banner-row { display: flex; gap: 10px; align-items: center; }
     .banner-row input { flex: 1; background: #181818; border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 10px; border-radius: 8px; }
     .btn-save { background: var(--green, #5CFF72); color: #000; font-weight: 800; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; }
+    .btn-save:disabled { opacity: .65; cursor: wait; }
+    .control-card input[type="file"] { width: 100%; color: #aaa; font: inherit; }
+    .control-card input:focus-visible, .banner-row input:focus-visible, .btn-save:focus-visible, .btn-edit:focus-visible, .btn-del:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .control-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
     .control-card { background: #141414; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 14px; }
     .control-card label { display: block; color: #aaa; font-size: .82rem; margin-bottom: 7px; }
@@ -36,6 +39,20 @@
     .check-row input { width: 18px; height: 18px; accent-color: var(--green); }
     .control-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
     #accessDenied { display: none; text-align: center; padding: 60px 20px; background: rgba(255, 77, 77, 0.05); border: 1px solid var(--red, #FF4D4D); border-radius: 20px; }
+    @media (min-width: 769px) {
+      .dev-section { padding: 26px; }
+      .control-grid { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+      .grid-list { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+    }
+    @media (max-width: 600px) {
+      .dev-container { margin-top: 28px; padding: 0 14px; }
+      .dev-header { align-items: flex-start; flex-direction: column; gap: 12px; }
+      .dev-header h1 { font-size: 1.4rem; }
+      .dev-section { padding: 15px; }
+      .dev-section h2 { font-size: 1.08rem; }
+      .banner-row { align-items: stretch; flex-direction: column; }
+      .control-actions .btn-save { width: 100%; }
+    }
   </style>
 </head>
 <body>
@@ -159,7 +176,7 @@
     let currentUser = null;
 
     onAuthStateChanged(auth, async (user) => {
-      if (!user || user.email.toLowerCase() !== DEV_EMAIL.toLowerCase()) {
+      if (!user || !user.email || user.email.toLowerCase() !== DEV_EMAIL.toLowerCase()) {
         document.getElementById("devPanel").style.display = "none";
         document.getElementById("accessDenied").style.display = "block";
       } else {

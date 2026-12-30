@@ -90,17 +90,15 @@
 
     <p class="subtitle">Authenticate access keys to enter the frequency</p>
 
-    <!-- Versity ID + Password Login Form -->
+    <!-- Username + Password Login Form -->
     <form id="idLoginForm">
       <input
         type="text"
-        id="versityId"
-        placeholder="Versity ID (8 Digits)"
-        maxlength="8"
-        minlength="8"
-        pattern="[0-9]{8}"
-        title="Versity ID must be exactly 8 digits"
+        id="username"
+        placeholder="Username"
+        maxlength="50"
         autocomplete="username"
+        autocapitalize="none"
         required
       >
 
@@ -114,7 +112,7 @@
       >
 
       <button type="submit" id="idLoginBtn" class="btn-submit">
-        LOGIN WITH ID
+        LOGIN WITH USERNAME
       </button>
     </form>
 
