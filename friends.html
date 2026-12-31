@@ -186,28 +186,34 @@
             font-size: 0.95rem;
         }
     </style>
+    <link rel="stylesheet" href="sidebar.css">
 </head>
-<body>
+<body class="friends-page">
 
     <div id="mouse-glow"></div>
     <div class="ambient-smoke"></div>
 
-    <header>
-        <nav>
-            <a href="index.html" class="logo">
-                UNDERGROUND <span>CHAT</span>
-            </a>
-            <ul>
-                <li><a href="index.html">Home</a></li>
-                <li><a href="user.html">Chats</a></li>
-                <li><a href="friends.html" class="active">Friends</a></li>
-                <li><a href="community.html">Community</a></li>
-                <li><a href="id.html">My ID</a></li>
-            </ul>
+    <aside class="app-sidebar" aria-label="Main navigation">
+        <a href="index.html" class="rail-brand" aria-label="Underground Chat">
+            <img src="assets/svg/user.svg" class="rail-brand-avatar" alt="Profile">
+            <span class="rail-brand-text">UNDERGROUND CHAT</span>
+        </a>
+        <nav class="rail-nav">
+            <a href="index.html"><img src="assets/svg/home.svg" alt=""><span>Home</span></a>
+            <a href="user.html"><img src="assets/svg/chat.svg" alt=""><span>Chats</span></a>
+            <a href="friends.html" class="active" aria-current="page"><img src="assets/svg/friends.svg" alt=""><span>Friends</span></a>
+            <a href="community.html"><span class="rail-community-icon">◎</span><span>Community</span></a>
+            <a href="notification.html"><img src="assets/svg/notification.svg" alt=""><span>Notifications</span></a>
+            <a href="settings.html"><img src="assets/svg/setting.svg" alt=""><span>Settings</span></a>
+            <button type="button" class="desktop-logout-btn rail-logout" id="logoutBtnDesktop" title="Logout" aria-label="Logout">
+                <img src="assets/svg/logout.svg" alt=""><span>Log out</span>
+            </button>
         </nav>
-    </header>
+        <a href="post.html" class="rail-post-button">Post / Spray</a>
+    </aside>
 
-    <main class="friends-container">
+    <main class="sidebar-page-content friends-page">
+      <div class="friends-container">
         <div class="search-card">
             <h1 class="search-title">FIND <span>TAGGERS</span></h1>
             <div class="search-box-wrapper">
@@ -218,13 +224,16 @@
         <div class="results-list" id="resultsList">
             <div class="empty-state">Type a Name or Versity ID to search...</div>
         </div>
+      </div>
     </main>
+
+    <div class="shared-mobile-bottom"></div>
 
     <!-- FIREBASE SDKs -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
         import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-        import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+        import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyARFZiBsFAtgKAtWtMnyka52PORQFolijI",
@@ -239,6 +248,15 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         const auth = getAuth(app);
+        document.getElementById("logoutBtnDesktop")?.addEventListener("click", async () => {
+            try {
+                await signOut(auth);
+                localStorage.removeItem("ug_current_user_id");
+                window.location.href = "login.html";
+            } catch (error) {
+                console.error("Logout failed:", error);
+            }
+        });
 
         const defaultAvatar = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%235CFF72'><path d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z'/></svg>";
 
@@ -341,5 +359,6 @@
         });
     </script>
 <script type="module" src="theme.js"></script>
+<script type="module" src="app-navigation.js"></script>
 </body>
 </html>

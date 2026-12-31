@@ -1,0 +1,300 @@
+:root {
+  --sidebar-width: 240px;
+  --sidebar-accent: #00b8a9;
+  --sidebar-border: #2f3336;
+}
+
+.app-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  width: var(--sidebar-width);
+  height: 100vh;
+  padding: 22px 10px 20px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  background: #000;
+  border-right: 1px solid var(--sidebar-border);
+}
+
+.app-sidebar .rail-brand {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  color: #fff;
+  font-family: 'Permanent Marker', cursive;
+  text-decoration: none;
+  text-shadow: 0 0 12px var(--sidebar-accent);
+  white-space: nowrap;
+}
+
+.app-sidebar .rail-brand-avatar {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border: 1px solid var(--sidebar-border);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.app-sidebar .rail-brand-text {
+  min-width: 0;
+  overflow: hidden;
+  color: #fff;
+  font-size: clamp(13px, 1.15vw, 16px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-sidebar .rail-nav {
+  width: 100%;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.app-sidebar .rail-nav a,
+.app-sidebar .rail-nav .rail-logout {
+  width: 100%;
+  min-height: 48px;
+  flex: 0 0 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+  color: #e7e9ea;
+  background: transparent;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 500;
+  text-decoration: none;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.app-sidebar .rail-nav a:hover,
+.app-sidebar .rail-nav a.active,
+.app-sidebar .rail-nav .rail-logout:hover {
+  color: #fff;
+  background: rgba(255,255,255,.1);
+}
+
+.app-sidebar .rail-nav a.active { font-weight: 700; }
+
+.app-sidebar .rail-nav img,
+.app-sidebar .rail-community-icon {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  object-fit: contain;
+}
+
+.app-sidebar .rail-community-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 25px;
+}
+
+.app-sidebar .rail-dev-icon {
+  width: 22px;
+  flex: 0 0 22px;
+  color: #ff9e24;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.app-sidebar .rail-nav a[hidden],
+.shared-mobile-bottom .dev-mobile-link[hidden] { display: none; }
+
+.app-sidebar .rail-post-button {
+  width: 100%;
+  min-height: 40px;
+  margin-top: auto;
+  padding: 0 16px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #001b19;
+  background: var(--sidebar-accent);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.app-sidebar .rail-post-button:hover { filter: brightness(1.08); }
+.app-sidebar .rail-nav .rail-logout img { filter: grayscale(1) brightness(2); }
+
+.sidebar-page-content {
+  width: calc(100% - var(--sidebar-width));
+  min-height: 100vh;
+  margin-left: var(--sidebar-width);
+  position: relative;
+  z-index: 3;
+}
+
+.home-feed-page .feed-shell.shared-app-shell {
+  width: calc(100% - var(--sidebar-width));
+  min-height: 100vh;
+  margin: 0 0 0 var(--sidebar-width);
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 600px) 320px;
+  justify-content: center;
+  align-items: stretch;
+  align-content: start;
+  gap: 24px;
+  position: relative;
+}
+
+.home-feed-page .feed-shell > .app-sidebar {
+  padding: 22px 10px 20px 10px;
+}
+
+.messages-page .sidebar-page-content { padding: 0 16px; }
+.messages-page .search-container { margin: 0 auto 24px; }
+
+.friends-page .friends-container {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 24px;
+}
+.friends-page .friends-container > * { width: min(100%, 800px); margin-right: auto; margin-left: auto; }
+
+.settings-page .settings-container {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 24px;
+}
+.settings-page .settings-container > * { width: min(100%, 680px); margin-right: auto; margin-left: auto; }
+
+.shared-mobile-bottom { display: none; }
+
+html.nav-hidden .shared-mobile-bottom .mobile-bottom-nav {
+  transform: translateY(100%);
+  transition: transform 180ms ease;
+}
+
+html.nav-hidden .mobile-top-bar {
+  transform: translateY(-100%);
+  transition: transform 180ms ease;
+}
+
+html.nav-hidden body.home-feed-page header.mobile-top-bar {
+  transform: translateY(-100%);
+}
+
+.mobile-top-bar {
+  transition: transform 180ms ease;
+}
+
+.shared-mobile-bottom .mobile-bottom-nav {
+  transform: translateY(0);
+  transition: transform 180ms ease;
+}
+
+.community-page-shell .community-page {
+  width: 100%;
+  margin: 0;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.notifications-page .notif-container,
+.settings-page .settings-container,
+.developer-page .dev-container {
+  margin-top: 0;
+}
+
+.developer-page .dev-container {
+  width: 100%;
+  max-width: 1240px;
+  margin-right: auto;
+  margin-left: auto;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 1024px) {
+  :root { --sidebar-width: 72px; }
+  .app-sidebar { align-items: center; padding: 22px 10px 20px; }
+  .app-sidebar .rail-brand { display: none; }
+  .app-sidebar .rail-nav { align-items: center; }
+  .app-sidebar .rail-nav a,
+  .app-sidebar .rail-nav .rail-logout {
+    width: 48px;
+    justify-content: center;
+    padding: 0;
+  }
+  .app-sidebar .rail-nav a span:not(.rail-community-icon):not(.rail-dev-icon),
+  .app-sidebar .rail-nav .rail-logout span,
+  .app-sidebar .rail-community-icon + span { display: none; }
+  .app-sidebar .rail-post-button {
+    width: 48px;
+    height: 48px;
+    min-height: 48px;
+    padding: 0;
+    overflow: hidden;
+    font-size: 0;
+  }
+  .app-sidebar .rail-post-button::before { content: "+"; font-size: 26px; }
+  .home-feed-page .feed-shell.shared-app-shell {
+    grid-template-columns: minmax(0, 600px);
+    gap: 0;
+  }
+  .home-feed-page .right-rail { display: none; }
+  .messages-page .sidebar-page-content { padding: 0 12px; }
+}
+
+@media (max-width: 640px) {
+  :root { --sidebar-width: 0px; }
+  .app-sidebar { display: none; }
+  .mobile-top-bar { top: 0 !important; }
+  .home-feed-page .feed-header {
+    transition: transform 180ms ease, top 180ms ease;
+  }
+  html.nav-hidden body.home-feed-page .feed-header {
+    top: 0;
+    transform: translateY(-100%);
+  }
+  .shared-mobile-bottom { display: block; }
+  .shared-mobile-bottom .mobile-bottom-nav {
+    display: flex;
+    height: 56px;
+    padding: 0 4px;
+  }
+  .shared-mobile-bottom .mobile-bottom-nav a {
+    flex: 1;
+    min-width: 0;
+  }
+  .shared-mobile-bottom .mobile-bottom-nav a span { display: none; }
+  .sidebar-page-content { width: 100%; margin-left: 0; }
+  .home-feed-page .feed-shell.shared-app-shell {
+    width: 100%;
+    min-height: calc(100vh - 120px);
+    margin: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .messages-page .sidebar-page-content { padding: 0 12px; }
+  .messages-page .search-container { width: 100%; margin: 0 auto 80px; }
+  .friends-page .friends-container,
+  .settings-page .settings-container { padding: 16px 12px 80px; }
+  .community-page-shell .community-page { padding: 16px 12px 80px; }
+  .developer-page .dev-container { padding: 16px 12px 80px; }
+}

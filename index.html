@@ -110,8 +110,9 @@
       letter-spacing: 0.5px;
     }
   </style>
+  <link rel="stylesheet" href="sidebar.css">
 </head>
-<body>
+<body class="home-feed-page">
   <!-- In-App Browser Escaper Banner -->
   <div id="iab-banner">
     <p id="iab-message">
@@ -129,110 +130,81 @@
   <div id="mouse-glow"></div>
   <canvas id="particles-canvas"></canvas>
 
-  <!-- Mobile Top Bar -->
-  <div class="mobile-top-bar">
-    <a href="id.html" class="mobile-profile-btn flicker-light" title="View Profile">
-      <img src="assets/svg/user.svg" alt="Profile ID" id="mobileProfilePic">
+  <aside class="app-sidebar" aria-label="Main navigation">
+    <a href="index.html" class="rail-brand" aria-label="Underground Chat">
+      <img src="assets/svg/user.svg" class="rail-brand-avatar" alt="Profile" id="desktopProfilePic">
+      <span class="rail-brand-text">UNDERGROUND CHAT</span>
     </a>
-    <button type="button" class="mobile-logout-btn" id="logoutBtnMobile" title="Logout">
-      <img src="assets/svg/logout.svg" alt="Logout">
-    </button>
-  </div>
-
-  <!-- Desktop Header Navigation -->
-  <header>
-    <nav>
-      <div class="brand-container">
-        <a href="id.html" class="desktop-profile-btn flicker-light" title="View Profile">
-          <img src="assets/svg/user.svg" alt="Profile ID" id="desktopProfilePic">
-        </a>
-        <a href="index.html" class="logo flicker-light">UNDERGROUND <span>CHAT</span></a>
-      </div>
-
-      <ul class="desktop-nav">
-        <li><a href="index.html" class="active"><img src="assets/svg/home.svg" class="nav-icon" alt="Home"><span>Home</span></a></li>
-        <li><a href="user.html"><img src="assets/svg/chat.svg" class="nav-icon" alt="Chats"><span>Chats</span></a></li>
-        <li><a href="friends.html"><img src="assets/svg/friends.svg" class="nav-icon" alt="Friends"><span>Friends</span></a></li>
-        <li><a href="community.html"><span>Community</span></a></li>
-        <li><a href="notification.html"><img src="assets/svg/notification.svg" class="nav-icon" alt="Notifications"><span>Notifications</span></a></li>
-        <li><a href="settings.html"><img src="assets/svg/setting.svg" class="nav-icon" alt="Settings"><span>Settings</span></a></li>
-      </ul>
-
-      <div class="header-actions">
-        <div class="nav-btn"><a href="user.html" class="join flicker-light" id="enterTunnelBtn">Enter Tunnel</a></div>
-        <button type="button" class="desktop-logout-btn" id="logoutBtnDesktop" title="Logout"><img src="assets/svg/logout.svg" alt="Logout"></button>
-      </div>
+    <nav class="rail-nav">
+      <a href="index.html" class="active" aria-current="page"><img src="assets/svg/home.svg" alt=""><span>Home</span></a>
+      <a href="user.html"><img src="assets/svg/chat.svg" alt=""><span>Chats</span></a>
+      <a href="friends.html"><img src="assets/svg/friends.svg" alt=""><span>Friends</span></a>
+      <a href="community.html"><span class="rail-community-icon">◎</span><span>Community</span></a>
+      <a href="notification.html"><img src="assets/svg/notification.svg" alt=""><span>Notifications</span></a>
+      <a href="settings.html"><img src="assets/svg/setting.svg" alt=""><span>Settings</span></a>
+      <button type="button" class="desktop-logout-btn rail-logout" id="logoutBtnDesktop" title="Logout" aria-label="Logout">
+        <img src="assets/svg/logout.svg" alt=""><span>Log out</span>
+      </button>
     </nav>
+    <a href="post.html" class="rail-post-button">Post / Spray</a>
+  </aside>
+
+  <header class="mobile-top-bar">
+    <a href="id.html" class="mobile-profile-btn" title="View profile">
+      <img src="assets/svg/user.svg" alt="Profile" id="mobileProfilePic">
+    </a>
+    <a href="index.html" class="logo" aria-label="HIDDEN TUNNEL">HIDDEN <span>TUNNEL</span></a>
+    <button type="button" class="mobile-logout-btn" id="logoutBtnMobile" title="Logout" aria-label="Logout">
+      <img src="assets/svg/logout.svg" alt="">
+    </button>
   </header>
 
-  <!-- Bottom Nav Container -->
-  <div id="bottom-nav-container"></div>
-  <script>
-    fetch("bottom-nav.html")
-      .then(r => r.text())
-      .then(html => { document.getElementById("bottom-nav-container").innerHTML = html; })
-      .catch(err => console.error("Could not load bottom-nav.html", err));
-  </script>
-
-  <!-- Main Hero Section -->
-  <main class="hero">
-    <div class="badge-wrapper">
-      <span class="badge dark-shadow">// Signal Active</span>
-      <div class="rating-box dark-shadow"><span class="rating-stars">★★★★★</span><span class="rating-score">4.9 Avg</span></div>
-    </div>
-
-<h1 class="hero-title">
-  <img src="assets/pic/title.png"
-       alt="Hidden Tunnel"
-       class="hero-title-img flicker-light">
-</h1>
-
-    <p class="hero-description dark-shadow" style="padding: 12px; border-radius: 12px;">An authentic street-inspired chat platform built for crews, taggers, and subterranean conversations. Encrypted, instant, and raw.</p>
-
-    <div class="hero-buttons">
-      <a href="user.html" class="btn-primary flicker-light">Spray Message</a>
-      <a href="friends.html" class="btn-secondary dark-shadow">Find Crew</a>
-      <a href="community.html" class="btn-secondary dark-shadow">Community Tunnels</a>
-    </div>
-
-    <div class="publish-book-card">
-      <a href="post.html" class="publish-book-link dark-shadow">
-        <img src="assets/svg/user.svg" class="publish-avatar" id="publishAvatar" alt="Profile">
-        <span>Spary a Post...</span>
-      </a>
-    </div>
-
-    <!-- Auto-Sliding Image Carousel Container -->
-   
-      
-      <!-- Dots Indicator -->
-      <div class="slider-dots" id="sliderDots">
-        <span class="dot active" data-index="0"></span>
-        <span class="dot" data-index="1"></span>
-        <span class="dot" data-index="2"></span>
+  <div class="feed-shell shared-app-shell">
+    <main class="books-feed">
+      <div class="feed-header">
+        <h1>Home</h1>
+        <div class="feed-tabs" role="tablist" aria-label="Feed view">
+          <button type="button" class="active" role="tab" aria-selected="true">For you</button>
+          <button type="button" role="tab" aria-selected="false">Tunnels</button>
+          <button type="button" role="tab" aria-selected="false">Latest</button>
+        </div>
       </div>
-    </div>
-  </main>
 
-  <!-- BOOKS FEED SECTION -->
-  <section class="books-feed">
-    <div class="feed-header dark-shadow" style="padding: 12px; border-radius: 12px;">
-      <h2>Post</h2>
-      <!-- Search Input Container -->
-      <div class="search-box-container dark-shadow">
-        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <div class="composer">
+        <img src="assets/svg/user.svg" class="publish-avatar" id="publishAvatar" alt="Profile">
+        <a href="post.html" class="composer-prompt">Spray a Post...</a>
+        <a href="post.html" class="composer-submit">Post</a>
+      </div>
+
+      <div id="booksContainer" aria-live="polite">
+        <p class="feed-loading">Loading posts...</p>
+      </div>
+    </main>
+
+    <aside class="right-rail" aria-label="Discovery">
+      <div class="search-box-container discovery-search">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <circle cx="11" cy="11" r="8"></circle>
           <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
         </svg>
-        <input type="text" id="bookSearchInput" placeholder="Search by tags, title or author..." autocomplete="off">
-        <button type="button" id="clearSearchBtn" class="clear-search-btn" title="Clear search">&times;</button>
+        <input type="text" id="bookSearchInput" placeholder="Search by tags, title, or author..." autocomplete="off" aria-label="Search posts">
+        <button type="button" id="clearSearchBtn" class="clear-search-btn" title="Clear search" aria-label="Clear search">&times;</button>
       </div>
-    </div>
-    <div id="booksContainer" aria-live="polite">
-      <p class="feed-loading">Loading posts...</p>
-    </div>
-  </section>
+      <section class="discovery-card tunnel-status">
+        <p class="eyebrow">Signal / Tunnel Status</p>
+        <p class="signal-state"><span></span> Signal active</p>
+        <p class="status-description">The underground is open.</p>
+        <a href="user.html" class="status-enter">Enter Tunnel</a>
+      </section>
+      <section class="discovery-card">
+        <h2>Trending Tunnels</h2>
+        <a href="community.html" class="trending-link"><strong>Community Tunnels</strong><span>Find a crew and join the conversation</span></a>
+        <a href="friends.html" class="trending-link"><strong>Crews</strong><span>Connect with people underground</span></a>
+      </section>
+    </aside>
+  </div>
 
+  <div class="shared-mobile-bottom" id="sharedMobileBottom"></div>
   <!-- Preloader Script -->
   <script>
     window.addEventListener('load', () => {
@@ -249,5 +221,6 @@
   <!-- Main Engine Import -->
   <script type="module" src="script.js"></script>
   <script type="module" src="theme.js"></script>
+  <script type="module" src="app-navigation.js"></script>
 </body>
 </html>

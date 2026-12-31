@@ -11,6 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;900&family=Permanent+Marker&display=swap" rel="stylesheet">
     
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="sidebar.css">
     <style>
         :root {
             --green: #3FA9A9;
@@ -534,51 +535,32 @@
         }
     </style>
 </head>
-<body>
+<body class="settings-page">
     <div class="noise"></div>
     <div id="mouse-glow"></div>
 
-    <!-- Mobile Top Bar -->
-    <div class="mobile-top-bar">
-        <a href="user.html" class="mobile-profile-btn">
-            <img id="mobileTopAvatar" class="profile-pic" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80" alt="Profile">
+    <aside class="app-sidebar" aria-label="Main navigation">
+        <a href="index.html" class="rail-brand" aria-label="Underground Chat">
+            <img id="desktopProfilePic" class="rail-brand-avatar" src="assets/svg/user.svg" alt="Profile">
+            <span class="rail-brand-text">UNDERGROUND CHAT</span>
         </a>
-        <button class="mobile-logout-btn logout-btn" aria-label="Logout" id="mobileLogoutBtn">
-            <img src="assets/svg/logout.svg" alt="Logout">
-        </button>
-    </div>
-
-    <!-- Desktop Header -->
-    <header>
-        <nav>
-            <div class="brand-container">
-                <a href="user.html" class="desktop-profile-btn">
-                    <img id="desktopTopAvatar" class="profile-pic" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80" alt="Profile">
-                </a>
-                <a href="index.html" class="logo">UNDERGROUND <span>CHAT</span></a>
-            </div>
-            <ul class="desktop-nav">
-               
-        <li><a href="index.html" class="active"><img src="assets/svg/home.svg" class="nav-icon" alt="Home"><span>Home</span></a></li>
-        <li><a href="user.html"><img src="assets/svg/chat.svg" class="nav-icon" alt="Chats"><span>Chats</span></a></li>
-        <li><a href="friends.html"><img src="assets/svg/friends.svg" class="nav-icon" alt="Friends"><span>Friends</span></a></li>
-        <li><a href="community.html"><span>Community</span></a></li>
-        <li><a href="notification.html"><img src="assets/svg/notification.svg" class="nav-icon" alt="Notifications"><span>Notifications</span></a></li>
-        <li><a href="settings.html"><img src="assets/svg/setting.svg" class="nav-icon" alt="Settings"><span>Settings</span></a></li>
-     
-                <!-- DEVELOPER MODE LINK -->
-                <li id="devModeNavItem" style="display: none;">
-                    <a href="developer.html" class="dev-nav-btn">Developer Mode</a>
-                </li>
-            </ul>
-            <div class="header-actions">
-                <button class="logout-btn" id="desktopLogoutBtn">DISCONNECT</button>
-            </div>
+        <nav class="rail-nav">
+            <a href="index.html"><img src="assets/svg/home.svg" alt=""><span>Home</span></a>
+            <a href="user.html"><img src="assets/svg/chat.svg" alt=""><span>Chats</span></a>
+            <a href="friends.html"><img src="assets/svg/friends.svg" alt=""><span>Friends</span></a>
+            <a href="community.html"><span class="rail-community-icon">◎</span><span>Community</span></a>
+            <a href="notification.html"><img src="assets/svg/notification.svg" alt=""><span>Notifications</span></a>
+            <a href="settings.html" class="active" aria-current="page"><img src="assets/svg/setting.svg" alt=""><span>Settings</span></a>
+            <button type="button" class="desktop-logout-btn rail-logout" id="logoutBtnDesktop" title="Logout" aria-label="Logout">
+                <img src="assets/svg/logout.svg" alt=""><span>Log out</span>
+            </button>
         </nav>
-    </header>
+        <a href="post.html" class="rail-post-button">Post / Spray</a>
+    </aside>
 
     <!-- Settings Main Container -->
-    <main class="settings-container">
+    <main class="sidebar-page-content settings-page">
+      <div class="settings-container">
         <h1 class="page-title">SYSTEM SETTINGS</h1>
         <p class="page-subtitle">Configure your signal configurations and secure profile access.</p>
 
@@ -655,6 +637,7 @@
             </p>
             <button id="openDeleteModalBtn" class="btn-danger">Purge Identity (Delete Account)</button>
         </div>
+      </div>
     </main>
 
     <!-- Delete Account Confirmation Modal -->
@@ -689,7 +672,7 @@
     </div>
 
     <!-- Mobile Bottom Navigation -->
-    <div class="mobile-bottom-nav" id="mobileBottomNav">
+    <div class="shared-mobile-bottom" id="mobileBottomNav">
         <a href="index.html">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
             Home
@@ -743,7 +726,6 @@
         const db = getFirestore(app);
         const storage = getStorage(app);
 
-        const DEV_EMAIL = "mushfiquemonowarnamir2006@gmail.com";
 
         // Elements
         const settingsAvatar = document.getElementById('settingsAvatar');
@@ -785,14 +767,6 @@
 
             currentUser = user;
             activeUid = user ? user.uid : fallbackId;
-
-            // Check Developer Access
-            if (user && user.email && user.email.toLowerCase() === DEV_EMAIL.toLowerCase()) {
-                const devDesktop = document.getElementById('devModeNavItem');
-                const devMobile = document.getElementById('devMobileNavItem');
-                if (devDesktop) devDesktop.style.display = 'block';
-                if (devMobile) devMobile.style.display = 'flex';
-            }
 
             await loadUserData(activeUid);
         });
@@ -998,8 +972,7 @@
             }
         }
 
-        document.getElementById('desktopLogoutBtn')?.addEventListener('click', handleLogout);
-        document.getElementById('mobileLogoutBtn')?.addEventListener('click', handleLogout);
+        document.getElementById('logoutBtnDesktop')?.addEventListener('click', handleLogout);
 
         // Mouse Glow Tracking
         const glow = document.getElementById('mouse-glow');
@@ -1011,5 +984,6 @@
         });
     </script>
 <script type="module" src="theme.js"></script>
+<script type="module" src="app-navigation.js"></script>
 </body>
 </html>
