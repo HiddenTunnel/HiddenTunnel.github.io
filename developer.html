@@ -75,7 +75,7 @@
         <div class="control-grid">
           <div class="control-card">
             <label for="backgroundUrl">Whole-site background picture URL</label>
-            <input type="url" id="backgroundUrl" placeholder="assets/svg/graffiti-wall.svg or HTTPS image URL">
+            <input type="text" id="backgroundUrl" placeholder="assets/svg/graffiti-wall.svg or HTTPS image URL">
           </div>
           <div class="control-card">
             <label for="backgroundFile">Or upload a background picture</label>
@@ -128,7 +128,7 @@
           <div class="control-card">
             <label>Enabled login methods</label>
             <label class="check-row"><input type="checkbox" id="enableGoogle" checked> Google login</label>
-            <label class="check-row"><input type="checkbox" id="enableId" checked> Versity ID login</label>
+            <label class="check-row"><input type="checkbox" id="enableId" checked> Username login</label>
             <label class="check-row"><input type="checkbox" id="enableGuest" checked> Guest login</label>
           </div>
         </div>
@@ -217,13 +217,30 @@
       const backgroundFile = document.getElementById("backgroundFile").files[0];
       let backgroundValue = document.getElementById("backgroundUrl").value.trim();
 
+      if (backgroundValue) {
+        try {
+          const backgroundUrl = new URL(backgroundValue, window.location.href);
+          if (backgroundUrl.protocol !== "http:" && backgroundUrl.protocol !== "https:") {
+            throw new Error("Use an HTTPS image URL or a site-relative image path.");
+          }
+        } catch (error) {
+          alert(error.message || "Enter a valid image URL or site-relative path.");
+          return;
+        }
+      }
+
       if (backgroundFile) {
+        if (!backgroundFile.type.startsWith("image/")) {
+          alert("Please select a valid image file.");
+          return;
+        }
+
         saveButton.disabled = true;
         saveButton.textContent = "Uploading background...";
         try {
           const safeName = backgroundFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
           const fileRef = ref(storage, `site-settings/background-${Date.now()}-${safeName}`);
-          await uploadBytes(fileRef, backgroundFile);
+          await uploadBytes(fileRef, backgroundFile, { contentType: backgroundFile.type });
           backgroundValue = await getDownloadURL(fileRef);
           document.getElementById("backgroundUrl").value = backgroundValue;
         } catch (error) {

@@ -2,7 +2,18 @@
     UNDERGROUND CHAT - INDEX SCRIPT ENGINE
 ========================================*/
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  collection,
+  getDocs,
+  setDoc,
+  query,
+  orderBy,
+  limit,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const API_URL = "https://urbannoir-api.mushfiquemonowarnamir2006.workers.dev";
@@ -33,19 +44,24 @@ const clearSearchBtn = $("clearSearchBtn");
 
 /* Timeline styles (same colors as style.css) */
 document.head.insertAdjacentHTML("beforeend", `<style>
-  #booksContainer { display:flex; flex-direction:column; gap:12px; max-width:600px; margin:0 auto; }
-  .tweet { display:flex; gap:12px; padding:14px; background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; text-align:left; }
+  #booksContainer { display:flex; flex-direction:column; gap:14px; max-width:720px; margin:0; }
+  .tweet { display:flex; gap:12px; padding:18px; background:linear-gradient(145deg,rgba(20,25,25,.97),rgba(8,10,10,.98)); border:1px solid rgba(92,255,114,.16); border-radius:16px; text-align:left; box-shadow:0 12px 32px rgba(0,0,0,.32); transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease; }
+  .tweet:hover { transform:translateY(-2px); border-color:rgba(92,255,114,.42); box-shadow:0 18px 38px rgba(0,0,0,.4); }
   .tweet-avatar { flex:0 0 40px; height:40px; border-radius:50%; border:2px solid var(--green); display:flex; align-items:center; justify-content:center; font-weight:800; }
   .tweet-body { flex:1; min-width:0; }
   .tweet-head { font-weight:700; font-size:.9rem; overflow-wrap:anywhere; }
   .tweet-meta { color:#888; font-weight:400; font-size:.78rem; }
-  .tweet-text { margin-top:4px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .tweet-text { margin-top:10px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; font-size:.96rem; }
+  .tweet-more { border:0; padding:3px 0; background:none; color:var(--green); font:inherit; font-weight:700; cursor:pointer; }
   .tweet-tags { color:var(--green); font-size:.8rem; margin-top:4px; }
-  .tweet-img { display:block; width:100%; max-height:450px; object-fit:cover; border-radius:12px; margin-top:8px; }
+  .tweet-img { display:block; width:100%; max-height:560px; object-fit:contain; background:#050505; border:1px solid rgba(255,255,255,.07); border-radius:14px; margin-top:12px; }
   .tweet-actions { display:flex; gap:20px; margin-top:10px; }
-  .tweet-actions a, .tweet-actions button { background:none; border:0; color:#888; font:inherit; font-size:.8rem; cursor:pointer; text-decoration:none; }
+  .tweet-actions a, .tweet-actions button { background:none; border:0; color:#aaa; font:inherit; font-size:.85rem; cursor:pointer; text-decoration:none; }
   .tweet-actions a:hover, .tweet-actions button:hover { color:var(--green); }
   .tweet-actions .tweet-delete:hover { color:var(--red); }
+  .tweet-repost-by { color:#aaa; font-size:.76rem; margin:0 0 8px 2px; }
+  .tweet-repost-by strong { color:var(--green); }
+  @media(max-width:600px) { .tweet { padding:14px; gap:10px; } .tweet-img { max-height:420px; } }
 </style>`);
 
 /* In-app browser detector */
@@ -143,17 +159,28 @@ function tweetHTML(post) {
   const id = escapeHTML(post.id);
   const uid = currentFirebaseUser?.uid;
   const canDelete = uid && (post.publisher_uid === uid || uid === DEVELOPER_UID);
+  const caption = String(post.caption || "");
+  const excerptLength = 320;
+  const captionCharacters = [...caption];
+  const captionHTML = captionCharacters.length > excerptLength
+    ? `<div class="tweet-text"><span>${escapeHTML(captionCharacters.slice(0, excerptLength).join(""))}</span><span class="tweet-text-rest" hidden>${escapeHTML(captionCharacters.slice(excerptLength).join(""))}</span><button type="button" class="tweet-more" data-id="${id}" aria-expanded="false">Show more</button></div>`
+    : caption ? `<div class="tweet-text">${escapeHTML(caption)}</div>` : "";
+  const repostBy = post.repostByName
+    ? `<p class="tweet-repost-by">↻ Reposted by <strong>${escapeHTML(post.repostByName)}</strong></p>`
+    : "";
 
   return `
     <article class="tweet">
       <div class="tweet-avatar">${escapeHTML([...name][0].toUpperCase())}</div>
       <div class="tweet-body">
+        ${repostBy}
         <div class="tweet-head">${escapeHTML(name)} <span class="tweet-meta">${meta}</span></div>
-        ${post.caption ? `<div class="tweet-text">${escapeHTML(post.caption)}</div>` : ""}
+        ${captionHTML}
         ${tags ? `<div class="tweet-tags">${tags}</div>` : ""}
         ${post.file_id ? `<img class="tweet-img" loading="lazy" alt="Post image" src="${API_URL}/image?file_id=${encodeURIComponent(post.file_id)}">` : ""}
         <div class="tweet-actions">
           ${post.doc_id ? `<a class="tweet-download" data-id="${id}" href="${API_URL}/document?doc_id=${encodeURIComponent(post.doc_id)}&filename=${encodeURIComponent(post.doc_name || "Download")}">📎 ${escapeHTML(post.doc_name || "Download")}</a>` : ""}
+          ${uid && String(post.publisher_uid || "") !== uid ? `<button type="button" class="tweet-repost" data-id="${id}">↻ Repost</button>` : ""}
           <button type="button" class="tweet-share" data-id="${id}">Share</button>
           ${canDelete ? `<button type="button" class="tweet-delete" data-id="${id}">Delete</button>` : ""}
         </div>
@@ -175,6 +202,43 @@ async function loadFeed() {
     const data = await response.json();
     if (!response.ok || !data.success) throw new Error(data.error || `HTTP ${response.status}`);
     allFetchedPosts = data.posts || [];
+    const repostByPostId = new Map();
+    try {
+      if (currentFirebaseUser) {
+        const repostSnapshot = await getDocs(query(collection(db, "reposts"), orderBy("createdAt", "desc"), limit(100)));
+        repostSnapshot.docs.forEach((repostDoc) => {
+          const repost = repostDoc.data();
+          const originalId = String(repost.originalPostId || "");
+          if (originalId && !repostByPostId.has(originalId)) repostByPostId.set(originalId, repost);
+        });
+      }
+    } catch (error) {
+      console.error("Could not load community reposts:", error);
+    }
+    const deduplicatedPosts = new Map();
+    allFetchedPosts.forEach((post) => {
+      const postId = String(post.id || "");
+      if (postId && !deduplicatedPosts.has(postId)) deduplicatedPosts.set(postId, post);
+    });
+    repostByPostId.forEach((repost, originalId) => {
+      const originalPost = deduplicatedPosts.get(originalId) || repost.originalPost;
+      if (originalPost) {
+        deduplicatedPosts.set(originalId, {
+          ...originalPost,
+          id: originalId,
+          repostByName: repost.repostByName || "A member",
+          repostCreatedAt: repost.createdAt?.toDate?.().toISOString?.() || ""
+        });
+      }
+    });
+    allFetchedPosts = [...deduplicatedPosts.values()].sort((a, b) => {
+      const time = (post) => {
+        const value = post.repostCreatedAt || post.created_at || post.timestamp || 0;
+        const parsed = new Date(value).getTime();
+        return Number.isNaN(parsed) ? 0 : parsed;
+      };
+      return time(b) - time(a);
+    });
     handleSearchFilter();
   } catch (error) {
     console.error("Error fetching feed:", error);
@@ -193,6 +257,44 @@ feed?.addEventListener("click", async (e) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ postId })
     }).catch(console.error);
+  } else if (el.classList.contains("tweet-repost")) {
+    if (!currentFirebaseUser) return;
+    const post = allFetchedPosts.find((item) => String(item.id) === postId);
+    if (!post) return;
+    const repostId = `${currentFirebaseUser.uid}_${encodeURIComponent(postId)}`;
+    el.disabled = true;
+    try {
+      const profileSnap = await getDoc(doc(db, "users", currentFirebaseUser.uid));
+      const profile = profileSnap.exists() ? profileSnap.data() : {};
+      await setDoc(doc(db, "reposts", repostId), {
+        originalPostId: postId,
+        originalPost: {
+          id: postId,
+          author: post.author || "Anonymous",
+          caption: post.caption || "",
+          tags: post.tags || "",
+          category: post.category || "",
+          file_id: post.file_id || "",
+          doc_id: post.doc_id || "",
+          doc_name: post.doc_name || "",
+          publisher_uid: post.publisher_uid || ""
+        },
+        repostByUid: currentFirebaseUser.uid,
+        repostByName: profile.fullName || profile.username || currentFirebaseUser.displayName || "A member",
+        createdAt: serverTimestamp()
+      });
+      await loadFeed();
+    } catch (error) {
+      console.error("Could not repost item:", error);
+      alert(`Could not repost this post: ${error.message}`);
+      el.disabled = false;
+    }
+  } else if (el.classList.contains("tweet-more")) {
+    const rest = el.parentElement.querySelector(".tweet-text-rest");
+    const expanded = el.getAttribute("aria-expanded") === "true";
+    rest.hidden = expanded;
+    el.setAttribute("aria-expanded", String(!expanded));
+    el.textContent = expanded ? "Show more" : "Show less";
   } else if (el.classList.contains("tweet-share")) {
     const post = allFetchedPosts.find((p) => String(p.id) === postId);
     const shared = { title: "Hidden Tunnel", text: post?.caption || "", url: location.origin + location.pathname };

@@ -268,6 +268,10 @@
                         <span class="detail-value" id="displayName">Loading...</span>
                     </div>
                     <div class="detail-row">
+                        <span class="detail-label">Username</span>
+                        <span class="detail-value" id="displayUsername">Loading...</span>
+                    </div>
+                    <div class="detail-row">
                         <span class="detail-label">Versity ID</span>
                         <span class="detail-value highlight" id="displayVersityId">Loading...</span>
                     </div>
@@ -341,6 +345,7 @@
                     const data = docSnap.data();
 
                     document.getElementById("displayName").textContent = data.fullName || data.name || "N/A";
+                    document.getElementById("displayUsername").textContent = data.username || "N/A";
                     document.getElementById("displayVersityId").textContent = data.versityId || "N/A";
                     document.getElementById("displayEmail").textContent = data.email || user?.email || "N/A";
                     document.getElementById("displayStatus").textContent = data.bio || data.status || "Underground Operator";

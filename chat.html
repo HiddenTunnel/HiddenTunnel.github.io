@@ -189,6 +189,90 @@
             text-align: right;
         }
 
+        .message-photo {
+            display: block;
+            max-width: min(100%, 360px);
+            max-height: 360px;
+            margin-top: 6px;
+            border-radius: 12px;
+            object-fit: contain;
+        }
+
+        .message-audio {
+            display: block;
+            width: min(280px, 70vw);
+            max-width: 100%;
+            margin-top: 6px;
+        }
+
+        .message-reactions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 7px;
+        }
+
+        .message-reactions button,
+        .reaction-picker button {
+            min-width: 32px;
+            min-height: 30px;
+            padding: 3px 7px;
+            border: 1px solid rgba(255,255,255,.16);
+            border-radius: 18px;
+            background: rgba(0,0,0,.2);
+            color: inherit;
+            font: inherit;
+            cursor: pointer;
+        }
+
+        .message-reactions button.active {
+            border-color: var(--green);
+            background: rgba(63,169,169,.2);
+        }
+
+        .reaction-picker {
+            position: relative;
+            display: inline-block;
+            margin-top: 5px;
+        }
+
+        .reaction-picker summary {
+            display: flex;
+            width: 30px;
+            height: 30px;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(255,255,255,.16);
+            border-radius: 50%;
+            color: inherit;
+            cursor: pointer;
+            list-style: none;
+        }
+
+        .reaction-picker summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .reaction-picker > div {
+            position: absolute;
+            bottom: 100%;
+            left: 0;
+            z-index: 2;
+            display: flex;
+            gap: 3px;
+            padding: 4px;
+            border: 1px solid rgba(255,255,255,.16);
+            border-radius: 18px;
+            background: #111;
+        }
+
+        .reaction-picker > div button {
+            min-width: 30px;
+            min-height: 30px;
+            padding: 2px;
+            font-size: 1rem;
+        }
+
         .chat-input-wrapper {
             flex-shrink: 0;
             padding: 12px 16px;
@@ -218,6 +302,27 @@
 
         .chat-input-form input:focus {
             border-color: var(--green);
+        }
+
+        .chat-media-btn {
+            flex: 0 0 42px;
+            width: 42px;
+            height: 42px;
+            border: 1px solid rgba(63,169,169,.35);
+            border-radius: 50%;
+            background: #050505;
+            color: #fff;
+            font-size: 1.15rem;
+            cursor: pointer;
+        }
+
+        .chat-media-btn:disabled {
+            opacity: .5;
+            cursor: wait;
+        }
+
+        .chat-media-input {
+            display: none;
         }
 
         .send-btn {
@@ -571,7 +676,10 @@
 
         <!-- Chat Input Form -->
         <div class="chat-input-wrapper">
+            <input type="file" id="photoMessageInput" class="chat-media-input" accept="image/*">
             <form class="chat-input-form" id="chatForm">
+                <button type="button" class="chat-media-btn" id="sharePhotoBtn" aria-label="Share a photo" title="Share a photo">📷</button>
+                <button type="button" class="chat-media-btn" id="recordVoiceBtn" aria-label="Record a voice message" title="Record a voice message">🎙️</button>
                 <input type="text" id="messageInput" placeholder="Write a message..." autocomplete="off" enterkeyhint="send" required>
                 <button type="submit" class="send-btn" id="sendBtn">
                     <svg viewBox="0 0 24 24">
@@ -614,9 +722,11 @@
             setDoc, 
             updateDoc, 
             arrayRemove,
+            arrayUnion,
             where
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
         import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+        import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
         const messageSound = new Audio("assets/sounds/notification.mp3");
         messageSound.preload = "auto";
@@ -633,6 +743,7 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         const auth = getAuth(app);
+        const storage = getStorage(app);
         const defaultAvatar = "assets/svg/user.svg";
 
         const urlParams = new URLSearchParams(window.location.search);
@@ -643,6 +754,9 @@
         const chatForm = document.getElementById('chatForm');
         const messageInput = document.getElementById('messageInput');
         const sendBtn = document.getElementById('sendBtn');
+        const sharePhotoBtn = document.getElementById('sharePhotoBtn');
+        const photoMessageInput = document.getElementById('photoMessageInput');
+        const recordVoiceBtn = document.getElementById('recordVoiceBtn');
         const peerName = document.getElementById('peerName');
         const peerAvatar = document.getElementById('peerAvatar');
         const backBtn = document.getElementById('backBtn');
@@ -668,6 +782,13 @@
         let friends = [];
         let users = [];
         let isSending = false;
+        let mediaRecorder = null;
+        let voiceStream = null;
+        let voiceChunks = [];
+        let voiceRecordingTimer = null;
+        let discardVoiceOnUnload = false;
+
+        const reactionOptions = ["👍", "❤️", "😂", "😮", "🔥"];
 
         backBtn.onclick = () => window.location.href = "user.html";
 
@@ -731,7 +852,7 @@
                     if (data.deleted === true) {
                         isPeerDeleted = true;
                         peerName.textContent = "Deleted Account";
-                        peerAvatar.src = "assets/img/deleted-user.png";
+                        peerAvatar.src = defaultAvatar;
                         modalName.textContent = "Deleted Account";
                         modalAvatar.src = peerAvatar.src;
                         modalSub.textContent = "This account no longer exists.";
@@ -751,7 +872,7 @@
                 } else {
                     isPeerDeleted = true;
                     peerName.textContent = "Deleted Account";
-                    peerAvatar.src = "assets/img/deleted-user.png";
+                    peerAvatar.src = defaultAvatar;
                     modalName.textContent = "Deleted Account";
                     modalAvatar.src = peerAvatar.src;
                     modalSub.textContent = "This account no longer exists.";
@@ -932,30 +1053,26 @@
 
             unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
                 const shouldStickToBottom = chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 120;
-                const fragment = document.createDocumentFragment();
-                let addedMessage = false;
                 snapshot.docChanges().forEach((change) => {
                     const msg = change.doc.data();
-
-                    if (change.type === "added") {
-                        fragment.appendChild(renderMessage(msg));
-                        addedMessage = true;
-
-                        if (
-                            !initialLoad &&
-                            !change.doc.metadata.hasPendingWrites &&
-                            msg.senderId !== currentUserId
-                        ) {
-                            messageSound.currentTime = 0;
-                            messageSound.play().catch(() => {});
-                        }
+                    if (
+                        change.type === "added" &&
+                        !initialLoad &&
+                        !change.doc.metadata.hasPendingWrites &&
+                        msg.senderId !== currentUserId
+                    ) {
+                        messageSound.currentTime = 0;
+                        messageSound.play().catch(() => {});
                     }
                 });
 
-                if (addedMessage) {
-                    chatMessages.appendChild(fragment);
-                }
-                if (addedMessage && (shouldStickToBottom || initialLoad)) {
+                lastSenderId = null;
+                const fragment = document.createDocumentFragment();
+                snapshot.docs.forEach((messageDoc) => {
+                    fragment.appendChild(renderMessage(messageDoc.data(), messageDoc.id));
+                });
+                chatMessages.replaceChildren(fragment);
+                if (shouldStickToBottom || initialLoad) {
                     requestAnimationFrame(() => { chatMessages.scrollTop = chatMessages.scrollHeight; });
                 }
 
@@ -963,7 +1080,7 @@
             });
         }
 
-        function renderMessage(msg) {
+        function renderMessage(msg, messageId) {
             const bubble = document.createElement("div");
             const isSent = msg.senderId === currentUserId;
             
@@ -987,14 +1104,160 @@
                 senderNameHTML = `<span class="sender-title">${escapeHTML(msg.senderName)}</span>`;
             }
 
-            bubble.innerHTML = `
-                ${senderNameHTML}
-                ${escapeHTML(msg.text || '')}
-                <span class="msg-time">${timeStr}</span>
-            `;
+            const reactions = msg.reactions && typeof msg.reactions === "object" ? msg.reactions : {};
+            const reactionHTML = reactionOptions.map((emoji) => {
+                const usersForReaction = Array.isArray(reactions[emoji]) ? reactions[emoji] : [];
+                if (!usersForReaction.length) return "";
+                return `<button type="button" class="${usersForReaction.includes(currentUserId) ? "active" : ""}" data-message-id="${escapeHTML(messageId)}" data-reaction="${emoji}" aria-label="React ${emoji}, ${usersForReaction.length} reactions">${emoji} ${usersForReaction.length}</button>`;
+            }).join("");
+            const pickerHTML = `<details class="reaction-picker"><summary aria-label="Add reaction">＋</summary><div>${reactionOptions.map((emoji) =>
+                `<button type="button" data-message-id="${escapeHTML(messageId)}" data-reaction="${emoji}" aria-label="React ${emoji}">${emoji}</button>`
+            ).join("")}</div></details>`;
+
+            bubble.innerHTML = `${senderNameHTML}
+                ${msg.text ? `<div>${escapeHTML(msg.text)}</div>` : ""}
+                ${msg.imageUrl ? `<img class="message-photo" src="${escapeHTML(msg.imageUrl)}" alt="Shared photo" loading="lazy">` : ""}
+                ${msg.audioUrl ? `<audio class="message-audio" controls preload="none" src="${escapeHTML(msg.audioUrl)}">Your browser does not support audio playback.</audio>` : ""}
+                ${reactionHTML ? `<div class="message-reactions">${reactionHTML}</div>` : ""}
+                ${pickerHTML}
+                <span class="msg-time">${timeStr}</span>`;
 
             return bubble;
         }
+
+        async function sendMediaMessage(file, mediaType) {
+            if (!currentUserId || isPeerDeleted) {
+                if (isPeerDeleted) alert("This account has been deleted.");
+                return;
+            }
+            if (file.size > 12 * 1024 * 1024) {
+                alert("Media files must be 12 MB or smaller.");
+                return;
+            }
+            if (mediaType === "image" && !file.type.startsWith("image/")) {
+                alert("Choose a valid image file.");
+                return;
+            }
+            if (mediaType === "audio" && !file.type.startsWith("audio/")) {
+                alert("The recording format is not supported.");
+                return;
+            }
+
+            isSending = true;
+            sharePhotoBtn.disabled = true;
+            recordVoiceBtn.disabled = true;
+            sendBtn.disabled = true;
+            try {
+                const extension = file.type.split("/")[1]?.split(";")[0] || (mediaType === "image" ? "jpg" : "webm");
+                const fileRef = ref(storage, `chat-media/${chatId}/${currentUserId}/${Date.now()}.${extension}`);
+                await uploadBytes(fileRef, file, { contentType: file.type });
+                const mediaUrl = await getDownloadURL(fileRef);
+                const payload = {
+                    senderId: currentUserId,
+                    timestamp: serverTimestamp(),
+                    ...(mediaType === "image" ? { imageUrl: mediaUrl } : { audioUrl: mediaUrl })
+                };
+                if (currentSenderProfile) {
+                    payload.senderName = currentSenderProfile.senderName;
+                    payload.senderPhoto = currentSenderProfile.senderPhoto;
+                }
+                const preview = mediaType === "image" ? "📷 Photo" : "🎙️ Voice message";
+                await addDoc(collection(db, "chats", chatId, "messages"), payload);
+                await setDoc(doc(db, "chats", chatId), {
+                    members: [currentUserId, peerUid],
+                    lastMessage: preview,
+                    lastSenderId: currentUserId,
+                    unreadBy: [peerUid],
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+            } catch (error) {
+                console.error(`Could not send ${mediaType} message:`, error);
+                alert(`Could not send ${mediaType} message: ${error.message}`);
+            } finally {
+                isSending = false;
+                sharePhotoBtn.disabled = false;
+                recordVoiceBtn.disabled = false;
+                sendBtn.disabled = false;
+            }
+        }
+
+        sharePhotoBtn.addEventListener("click", () => photoMessageInput.click());
+        photoMessageInput.addEventListener("change", async () => {
+            const photo = photoMessageInput.files?.[0];
+            photoMessageInput.value = "";
+            if (photo) await sendMediaMessage(photo, "image");
+        });
+
+        recordVoiceBtn.addEventListener("click", async () => {
+            if (mediaRecorder && mediaRecorder.state === "recording") {
+                clearTimeout(voiceRecordingTimer);
+                mediaRecorder.stop();
+                recordVoiceBtn.textContent = "⏳";
+                recordVoiceBtn.setAttribute("aria-label", "Sending voice message");
+                return;
+            }
+            if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+                alert("Voice recording is not supported in this browser.");
+                return;
+            }
+            if (isSending) return;
+
+            try {
+                voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                voiceChunks = [];
+                mediaRecorder = new MediaRecorder(voiceStream);
+                mediaRecorder.addEventListener("dataavailable", (event) => {
+                    if (event.data.size) voiceChunks.push(event.data);
+                });
+                mediaRecorder.addEventListener("stop", async () => {
+                    const mimeType = mediaRecorder.mimeType || "audio/webm";
+                    const recording = new Blob(voiceChunks, { type: mimeType });
+                    clearTimeout(voiceRecordingTimer);
+                    voiceStream?.getTracks().forEach((track) => track.stop());
+                    voiceStream = null;
+                    mediaRecorder = null;
+                    voiceChunks = [];
+                    recordVoiceBtn.textContent = "🎙️";
+                    recordVoiceBtn.setAttribute("aria-label", "Record a voice message");
+                    recordVoiceBtn.title = "Record a voice message";
+                    if (discardVoiceOnUnload) return;
+                    if (recording.size) await sendMediaMessage(recording, "audio");
+                }, { once: true });
+                mediaRecorder.start();
+                recordVoiceBtn.textContent = "⏹️";
+                recordVoiceBtn.setAttribute("aria-label", "Stop and send voice message");
+                recordVoiceBtn.title = "Stop and send voice message";
+                voiceRecordingTimer = window.setTimeout(() => {
+                    if (mediaRecorder?.state === "recording") mediaRecorder.stop();
+                }, 120000);
+            } catch (error) {
+                clearTimeout(voiceRecordingTimer);
+                voiceStream?.getTracks().forEach((track) => track.stop());
+                voiceStream = null;
+                console.error("Could not start voice recording:", error);
+                alert(`Could not start voice recording: ${error.message}`);
+            }
+        });
+
+        chatMessages.addEventListener("click", async (event) => {
+            const reactionButton = event.target.closest("[data-message-id][data-reaction]");
+            if (!reactionButton || !currentUserId) return;
+            try {
+                const messageRef = doc(db, "chats", chatId, "messages", reactionButton.dataset.messageId);
+                const reaction = reactionButton.dataset.reaction;
+                const messageSnap = await getDoc(messageRef);
+                if (!messageSnap.exists()) return;
+                const usersForReaction = messageSnap.data().reactions?.[reaction] || [];
+                await updateDoc(messageRef, {
+                    [`reactions.${reaction}`]: usersForReaction.includes(currentUserId)
+                        ? arrayRemove(currentUserId)
+                        : arrayUnion(currentUserId)
+                });
+            } catch (error) {
+                console.error("Could not update message reaction:", error);
+                alert(`Could not update reaction: ${error.message}`);
+            }
+        });
 
         chatForm.addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -1045,6 +1308,10 @@
         });
 
         window.addEventListener("beforeunload", () => {
+            discardVoiceOnUnload = true;
+            clearTimeout(voiceRecordingTimer);
+            if (mediaRecorder?.state === "recording") mediaRecorder.stop();
+            voiceStream?.getTracks().forEach((track) => track.stop());
             if (unsubscribeSnapshot) {
                 unsubscribeSnapshot();
             }

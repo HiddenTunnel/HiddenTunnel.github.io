@@ -179,7 +179,7 @@
             </a>
             <ul>
                 <li><a href="index.html">Home</a></li>
-                <li><a href="us.html">Chat</a></li>
+                <li><a href="user.html">Chat</a></li>
                 <li><a href="id.html">My ID</a></li>
             </ul>
         </nav>
@@ -207,7 +207,7 @@
             <div class="input-group">
                 <label for="username">Username</label>
                 <input type="text" id="username" placeholder="Choose a username" minlength="3" maxlength="20" pattern="[A-Za-z0-9._]{3,20}" title="Use 3–20 letters, numbers, periods, or underscores" autocomplete="username" autocapitalize="none" required>
-                <span class="input-hint">3–20 letters, numbers, periods, or underscores. This is your login name.</span>
+                <span class="input-hint">3–20 letters, numbers, periods, or underscores. This is your login name and must be different from your full name. You can change it once every 30 days.</span>
             </div>
 
             <div class="input-group">
@@ -246,7 +246,8 @@
             query, 
             where, 
             getDocs,
-            getDoc
+            getDoc,
+            serverTimestamp
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
         import { 
             getAuth, 
@@ -288,7 +289,7 @@
             if (user) {
                 isGoogleUser = true;
                 fullNameInput.value = user.displayName || "";
-                fullNameInput.readOnly = true;
+                fullNameInput.readOnly = false;
 
                 emailInput.value = user.email || "";
                 emailInput.readOnly = true;
@@ -388,9 +389,17 @@
             const versityId = document.getElementById('versityId').value.trim();
             const username = usernameInput.value.trim();
             const usernameLower = username.toLocaleLowerCase();
+            const fullName = fullNameInput.value.trim();
+            const comparableUsername = usernameLower.replace(/[\s._-]+/g, "");
+            const comparableFullName = fullName.toLocaleLowerCase().replace(/[\s._-]+/g, "");
 
             if (!/^[A-Za-z0-9._]{3,20}$/.test(username)) {
                 alert("Username must be 3–20 characters and use only letters, numbers, periods, or underscores.");
+                return;
+            }
+
+            if (comparableUsername && comparableUsername === comparableFullName) {
+                alert("Your username must be different from your full name.");
                 return;
             }
 
@@ -404,6 +413,27 @@
 
             try {
                 let currentUser = auth.currentUser;
+                const currentProfileSnap = currentUser
+                    ? await getDoc(doc(db, "users", currentUser.uid))
+                    : null;
+                const currentProfile = currentProfileSnap?.exists() ? currentProfileSnap.data() : null;
+                const oldUsername = currentProfile?.usernameLower || currentProfile?.username || "";
+                const usernameChanged = Boolean(oldUsername) &&
+                    oldUsername.toLocaleLowerCase() !== usernameLower;
+                const isNewUsername = !oldUsername;
+                const lastUsernameChange = currentProfile?.usernameChangedAt;
+
+                if (usernameChanged && lastUsernameChange?.toMillis) {
+                    const daysSinceUsernameChange =
+                        (Date.now() - lastUsernameChange.toMillis()) / (1000 * 60 * 60 * 24);
+                    if (daysSinceUsernameChange < 30) {
+                        const daysRemaining = Math.ceil(30 - daysSinceUsernameChange);
+                        alert(`You can change your username again in ${daysRemaining} day${daysRemaining === 1 ? "" : "s"}.`);
+                        submitBtn.textContent = "CREATE ACCOUNT";
+                        submitBtn.disabled = false;
+                        return;
+                    }
+                }
 
                 const usernameQuery = query(
                     collection(db, "users"),
@@ -448,20 +478,21 @@
 
                 if (!isGoogleUser && !currentUser) {
                     submitBtn.textContent = "CREATING AUTH ACCOUNT...";
-                    const internalEmail = `${usernameLower}@hiddentunnel.local`;
+                    const providerEmail = emailInput.value.trim();
                     const password = passwordInput.value;
                     
-                    const userCredential = await createUserWithEmailAndPassword(auth, internalEmail, password);
+                    const userCredential = await createUserWithEmailAndPassword(auth, providerEmail, password);
                     currentUser = userCredential.user;
                 }
 
                 submitBtn.textContent = "SAVING TO CLOUD...";
 
                 const profileData = {
-                    fullName: fullNameInput.value.trim(),
+                    fullName: fullName,
                     username: username,
                     usernameLower: usernameLower,
-                    authEmail: currentUser.email?.endsWith("@hiddentunnel.local") ? currentUser.email : "",
+                    ...(usernameChanged || isNewUsername ? { usernameChangedAt: serverTimestamp() } : {}),
+                    authEmail: currentUser.email || "",
                     email: emailInput.value.trim(),
                     phone: document.getElementById('phone').value.trim() || "",
                     versityId: versityId,

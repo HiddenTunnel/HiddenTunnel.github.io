@@ -35,7 +35,14 @@ window.applyHiddenTunnelTheme = function applyHiddenTunnelTheme(config) {
   Object.entries(values).forEach(([name, value]) => {
     if (value) root.style.setProperty(name, value);
   });
-  if (config.background) root.style.setProperty("--site-background-image", cssUrl(config.background));
+  if (config.background) {
+    const backgroundImage = cssUrl(config.background);
+    root.style.setProperty("--site-background-image", backgroundImage);
+    root.style.setProperty("--site-background-image-desktop", backgroundImage);
+  } else {
+    root.style.removeProperty("--site-background-image");
+    root.style.removeProperty("--site-background-image-desktop");
+  }
 };
 
 try {

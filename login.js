@@ -47,8 +47,35 @@ const btnText = document.getElementById("btnText");
 const idLoginForm = document.getElementById("idLoginForm");
 const usernameInput = document.getElementById("username");
 const passwordInput = document.getElementById("password");
+const guestLoginBtn = document.getElementById("guestLoginBtn");
+const loginDivider = document.querySelector(".login-divider");
+const loginMethodsUnavailable = document.getElementById("loginMethodsUnavailable");
 
 let isProcessing = false;
+
+async function applyConfiguredLoginMethods() {
+    try {
+        const configSnap = await getDoc(doc(db, "settings", "siteConfig"));
+        if (!configSnap.exists()) return;
+
+        const config = configSnap.data();
+        const methods = [
+            config.enableId !== false,
+            config.enableGoogle !== false,
+            config.enableGuest !== false
+        ];
+
+        idLoginForm.style.display = methods[0] ? "" : "none";
+        googleLoginBtn.style.display = methods[1] ? "" : "none";
+        guestLoginBtn.style.display = methods[2] ? "" : "none";
+        loginDivider.style.display = methods.filter(Boolean).length > 1 ? "" : "none";
+        loginMethodsUnavailable.hidden = methods.some(Boolean);
+    } catch (error) {
+        console.error("Could not load configured login methods:", error);
+    }
+}
+
+applyConfiguredLoginMethods();
 
 
 // -----------------------------------------

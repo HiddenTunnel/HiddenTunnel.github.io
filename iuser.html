@@ -417,15 +417,16 @@
 
         submitBtn.textContent = "REGISTERING TERMINAL...";
 
-        const internalEmail = `${versityId}@hiddentunnel.local`;
+        const providerEmail = document.getElementById('email').value.trim();
 
-        const userCredential = await createUserWithEmailAndPassword(auth, internalEmail, password);
+        const userCredential = await createUserWithEmailAndPassword(auth, providerEmail, password);
         const user = userCredential.user;
 
         submitBtn.textContent = "SAVING IDENTITY...";
 
         const profileData = {
           uid: user.uid,
+          authEmail: user.email || providerEmail,
           versityId: versityId,
           fullName: document.getElementById('fullName').value.trim(),
           email: document.getElementById('email').value.trim(),
