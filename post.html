@@ -34,6 +34,25 @@
     .status-msg { margin-top: 12px; padding: 10px; border-radius: 6px; display: none; text-align: center; font-size: .9rem; overflow-wrap: anywhere; }
     .status-msg.error { background: rgba(255,0,0,.2); color: #ff4d4d; }
     .status-msg.success { background: rgba(0,255,0,.2); color: #00ff66; }
+    .tweet-comments-toggle { margin-top:10px; padding:0; border:0; background:none; color:#aaa; font:inherit; font-size:.85rem; cursor:pointer; }
+    .tweet-comments-toggle:hover { color:var(--green); }
+    .tweet-comments { margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,.08); }
+    .comment-list { display:flex; flex-direction:column; gap:10px; }
+    .post-comment { padding:9px 10px; border-radius:10px; background:rgba(255,255,255,.035); }
+    .post-comment-header { display:flex; justify-content:space-between; gap:10px; color:#aaa; font-size:.76rem; }
+    .post-comment-header strong { color:#eee; }
+    .post-comment-header time { flex:0 0 auto; color:#777; }
+    .post-comment-body { margin:5px 0; color:#ddd; font-size:.88rem; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .post-comment-actions { display:flex; gap:12px; }
+    .post-comment-actions button,.comment-edit-form button,.comment-load-more { padding:0; border:0; background:none; color:#aaa; font:inherit; font-size:.76rem; cursor:pointer; }
+    .post-comment-actions button:hover,.comment-edit-form button:hover,.comment-load-more:hover { color:var(--green); }
+    .comment-form,.comment-edit-form { display:flex; align-items:flex-end; gap:8px; margin-top:10px; }
+    .comment-form textarea,.comment-edit-form textarea { flex:1; min-width:0; resize:vertical; border:1px solid rgba(255,255,255,.12); border-radius:9px; padding:8px; background:#0b0b0b; color:#fff; font:inherit; font-size:.85rem; }
+    .comment-form button,.comment-edit-form button[type="submit"] { padding:7px 13px; border:0; border-radius:18px; background:var(--green); color:#000; font:inherit; font-size:.8rem; font-weight:700; cursor:pointer; }
+    .comment-form button:disabled,.comment-edit-form button:disabled { opacity:.55; cursor:wait; }
+    .comment-status { margin-top:7px; color:#888; font-size:.78rem; }
+    .comment-status.error { color:#ff7777; }
+    .comment-load-more { margin-top:8px; color:var(--green); }
   </style>
 </head>
 <body>
@@ -67,6 +86,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
     import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { commentControlsHTML, installPostComments } from "./post-comments.js";
 
     const WORKER_URL = "https://urbannoir-api.mushfiquemonowarnamir2006.workers.dev/posts";
 
@@ -101,6 +121,7 @@
               ${p.tags ? `<div class="tweet-tags">#${esc(p.tags)}</div>` : ""}
               ${p.file_id ? `<img class="tweet-img" loading="lazy" alt="Post image" src="${API_URL}/image?file_id=${encodeURIComponent(p.file_id)}">` : ""}
               ${p.doc_id ? `<div class="tweet-actions"><a href="${API_URL}/document?doc_id=${encodeURIComponent(p.doc_id)}&filename=${encodeURIComponent(p.doc_name || "Download")}">📎 ${esc(p.doc_name || "Download")}</a></div>` : ""}
+              ${commentControlsHTML(p)}
             </div>
           </article>`;
         }).join("") || "<p>No posts yet.</p>";
@@ -109,6 +130,7 @@
       }
     }
     loadTimeline();
+    installPostComments($("timeline"), API_URL, () => currentUser);
 
     function refresh() {
       const photo = $("photoInput").files[0];
@@ -171,7 +193,11 @@
       showStatus("Posting...", "success");
 
       try {
-        const response = await fetch(WORKER_URL, { method: "POST", body: formData });
+        const response = await fetch(WORKER_URL, {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${await currentUser.getIdToken()}` },
+          body: formData
+        });
         const raw = await response.text();
         let data = {};
         try { data = JSON.parse(raw); } catch {}

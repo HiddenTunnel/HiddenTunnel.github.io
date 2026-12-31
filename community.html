@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050505">
+  <title>Community Tunnels | Hidden Tunnel</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .community-page { width:min(1360px,100%); margin:112px auto 110px; padding:0 24px; position:relative; z-index:10; }
+    .community-head { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; margin-bottom:22px; }
+    .community-head h1 { font-size:clamp(1.7rem,4vw,2.6rem); font-weight:900; }
+    .community-head p,.muted { color:#aaa; line-height:1.55; }
+    .community-links { display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 22px; }
+    .community-links a,.community-links button { border:1px solid rgba(255,255,255,.13); border-radius:20px; padding:8px 13px; color:#ddd; background:#101414; text-decoration:none; font:inherit; font-size:.86rem; cursor:pointer; }
+    .community-links a:hover,.community-links button:hover { border-color:var(--green); color:var(--green); }
+    .community-grid { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(300px,.8fr); gap:22px; align-items:start; }
+    .community-column { display:grid; gap:18px; min-width:0; }
+    .community-card { min-width:0; padding:20px; border:1px solid rgba(255,255,255,.1); border-radius:16px; background:rgba(10,14,14,.94); box-shadow:0 12px 32px rgba(0,0,0,.24); }
+    .community-card h2 { margin:0 0 8px; font-size:1.15rem; color:var(--green); }
+    .community-card > p { margin:0 0 15px; }
+    .community-form { display:grid; gap:10px; }
+    .community-form input,.community-form textarea,.community-form select { width:100%; min-width:0; border:1px solid rgba(255,255,255,.16); border-radius:10px; padding:11px 12px; color:#fff; background:#080a0a; font:inherit; font-size:16px; }
+    .community-form textarea { min-height:98px; resize:vertical; }
+    .community-form input:focus,.community-form textarea:focus,.community-form select:focus { outline:2px solid var(--green); outline-offset:1px; }
+    .community-check { display:flex; align-items:flex-start; gap:9px; color:#ddd; font-size:.9rem; }
+    .community-check input { width:18px; min-width:18px; height:18px; margin-top:2px; accent-color:var(--green); }
+    .community-button { justify-self:start; border:0; border-radius:22px; padding:10px 17px; color:#000; background:var(--green); font:inherit; font-weight:800; cursor:pointer; }
+    .community-button:disabled { opacity:.6; cursor:wait; }
+    .community-status { min-height:1.3em; color:#aaa; overflow-wrap:anywhere; }
+    .community-list { display:grid; gap:10px; }
+    .community-item { padding:13px; border:1px solid rgba(255,255,255,.09); border-radius:12px; background:rgba(255,255,255,.025); min-width:0; overflow-wrap:anywhere; }
+    .community-item h3 { margin:0 0 6px; font-size:1rem; }
+    .community-item p { margin:7px 0; color:#ddd; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .community-item small { color:#999; }
+    .community-item button,.community-inline-link { margin:6px 6px 0 0; border:1px solid rgba(255,255,255,.16); border-radius:18px; padding:6px 10px; background:#101414; color:#ddd; font:inherit; font-size:.82rem; cursor:pointer; text-decoration:none; display:inline-block; }
+    .community-item button:hover,.community-inline-link:hover { border-color:var(--green); color:var(--green); }
+    .topic-list { display:flex; flex-wrap:wrap; gap:8px; }
+    .topic-chip { color:#c8fff0; background:rgba(63,169,169,.13); border:1px solid rgba(63,169,169,.3); border-radius:20px; padding:7px 11px; font-size:.86rem; }
+    .community-profile { display:grid; gap:9px; }
+    .community-profile input,.community-profile select { width:100%; min-width:0; border:1px solid rgba(255,255,255,.16); border-radius:9px; padding:10px; color:#fff; background:#080a0a; font:inherit; }
+    .community-note { padding:11px 13px; border-left:3px solid #e3b341; background:rgba(227,179,65,.08); color:#e4d7b6; font-size:.84rem; line-height:1.5; }
+    .public-profile-view { padding:14px; border:1px solid rgba(255,255,255,.1); border-radius:12px; }
+    .public-profile-view[data-theme="ember"] { border-color:rgba(255,122,0,.5); background:rgba(255,122,0,.06); }
+    .public-profile-view[data-theme="violet"] { border-color:rgba(167,120,255,.5); background:rgba(167,120,255,.07); }
+    .room-messages { display:grid; gap:8px; max-height:250px; overflow:auto; margin:10px 0; }
+    .empty-state { color:#999; text-align:center; padding:14px; }
+    [hidden] { display:none !important; }
+    @media(max-width:760px) {
+      .community-page { width:100%; margin:18px auto 100px; padding:0 12px; }
+      .community-grid { grid-template-columns:minmax(0,1fr); }
+      .community-column { display:contents; }
+      .community-card { padding:16px; }
+      .community-head { display:block; }
+      .community-links { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+      .community-links a { text-align:center; font-size:.78rem; padding:8px 5px; }
+      .community-button { width:100%; }
+    }
+    @media(max-width:360px) {
+      .community-links { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .community-card { padding:13px; }
+    }
+    @media(max-width:768px) {
+      .mobile-bottom-nav { padding:8px 0 calc(8px + env(safe-area-inset-bottom)); }
+      .mobile-bottom-nav a { flex:1 1 0; min-width:0; font-size:.62rem; }
+      .mobile-bottom-nav a .nav-icon { width:20px; height:20px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <nav>
+      <a class="logo" href="index.html">UNDERGROUND <span>CHAT</span></a>
+      <ul class="desktop-nav">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="user.html">Chats</a></li>
+        <li><a href="friends.html">Friends</a></li>
+        <li><a class="active" href="community.html">Community</a></li>
+        <li><a href="settings.html">Settings</a></li>
+      </ul>
+    </nav>
+  </header>
+  <main class="community-page">
+    <div class="community-head">
+      <div>
+        <h1>COMMUNITY <span style="color:var(--green)">TUNNELS</span></h1>
+        <p>Share safely, find your people, and make useful contributions.</p>
+      </div>
+      <a class="community-inline-link" href="index.html">← Back to feed</a>
+    </div>
+    <nav class="community-links" aria-label="Community sections">
+      <a href="#anonymous">Anonymous</a><a href="#rooms">Secret Rooms</a><a href="#questions">Questions</a>
+      <a href="#radar">Radar</a><a href="#identity">Identity</a><a href="#reputation">Reputation</a>
+    </nav>
+    <div class="community-note" id="securityNote">
+      Privacy note: anonymous names are hidden in the interface, but production privacy requires Firestore rules for identity links and room membership. Reputation writes also need trusted server validation. Expired posts are hidden here; enable Firestore TTL on <code>expiresAt</code> for automatic server-side deletion.
+    </div>
+    <p id="communityStatus" class="community-status" role="status">Connecting to your account…</p>
+    <div class="community-grid">
+      <div class="community-column">
+        <section class="community-card" id="anonymous">
+          <h2>Anonymous Tunnel</h2>
+          <p class="muted">Share a confession, thought, or story with your public identity hidden.</p>
+          <form id="tunnelPostForm" class="community-form">
+            <textarea id="tunnelText" maxlength="4000" placeholder="What's on your mind?" required></textarea>
+            <input id="tunnelTopics" maxlength="120" placeholder="Topics, separated by commas">
+            <label class="community-check"><input id="anonymousToggle" type="checkbox" checked><span>Post anonymously (your public profile won't be shown)</span></label>
+            <label class="community-check"><input id="ephemeralToggle" type="checkbox"><span>Make this post temporary</span></label>
+            <select id="expiryChoice" aria-label="Post expiration" disabled>
+              <option value="1">Disappear after 24 hours</option>
+              <option value="7">Disappear after 7 days</option>
+              <option value="30">Disappear after 30 days</option>
+            </select>
+            <button class="community-button" type="submit">Publish to tunnel</button>
+          </form>
+          <div id="tunnelPosts" class="community-list" aria-live="polite"><p class="empty-state">Loading community posts…</p></div>
+        </section>
+
+        <section class="community-card" id="questions">
+          <h2>Open Questions</h2>
+          <p class="muted">Ask publicly or anonymously. Helpful answers can be marked by the question author.</p>
+          <form id="questionForm" class="community-form">
+            <input id="questionTitle" maxlength="160" placeholder="Ask a question" required>
+            <textarea id="questionDetails" maxlength="2500" placeholder="Add details (optional)"></textarea>
+            <label class="community-check"><input id="anonymousQuestion" type="checkbox"><span>Ask anonymously</span></label>
+            <button class="community-button" type="submit">Ask the community</button>
+          </form>
+          <div id="questionsList" class="community-list"><p class="empty-state">Loading questions…</p></div>
+        </section>
+      </div>
+      <aside class="community-column">
+        <section class="community-card" id="rooms">
+          <h2>Secret Rooms</h2>
+          <p class="muted">Private interest-based rooms. Members join using a creator-shared invite code.</p>
+          <form id="roomCreateForm" class="community-form">
+            <input id="roomName" maxlength="48" placeholder="Room name (e.g. Indie Games)" required>
+            <select id="roomTopic">
+              <option>Gaming</option><option>Movies</option><option>Music</option><option>Literature</option><option>Technology</option><option>Other</option>
+            </select>
+            <button class="community-button" type="submit">Create private room</button>
+          </form>
+          <form id="roomJoinForm" class="community-form" style="margin-top:12px">
+            <input id="roomInvite" maxlength="24" placeholder="Enter invite code" required>
+            <button class="community-button" type="submit">Join with invite</button>
+          </form>
+          <div id="roomsList" class="community-list"><p class="empty-state">Your private rooms will appear here.</p></div>
+          <div id="roomChat" hidden>
+            <h3 id="activeRoomTitle"></h3>
+            <div class="room-messages" id="roomMessages"></div>
+            <form id="roomMessageForm" class="community-form">
+              <input id="roomMessage" maxlength="1200" placeholder="Write to this room…" required>
+              <button class="community-button" type="submit">Send message</button>
+            </form>
+          </div>
+        </section>
+
+        <section class="community-card" id="radar">
+          <h2>Underground Radar</h2>
+          <p class="muted">Topics with the most recent activity across public posts and questions.</p>
+          <div id="trendingTopics" class="topic-list"><span class="empty-state">Finding current topics…</span></div>
+        </section>
+
+        <section class="community-card" id="identity">
+          <h2>Digital Identity</h2>
+          <p class="muted">Customize your public profile link, theme, bio, and earned badges.</p>
+          <form id="identityForm" class="community-profile">
+            <label for="profileSlug">Public profile URL</label>
+            <input id="profileSlug" pattern="[A-Za-z0-9_-]{3,24}" maxlength="24" placeholder="your-handle">
+            <label for="profileTheme">Profile theme</label>
+            <select id="profileTheme"><option value="signal">Signal green</option><option value="ember">Ember orange</option><option value="violet">Violet night</option></select>
+            <label for="profileBio">Public bio</label>
+            <textarea id="profileBio" maxlength="240" rows="3" placeholder="A short intro (optional)"></textarea>
+            <button class="community-button" type="submit">Save identity</button>
+          </form>
+          <p id="profileLink" class="muted"></p>
+          <div id="profileBadges" class="topic-list"></div>
+          <div id="publicProfileView" hidden></div>
+        </section>
+
+        <section class="community-card" id="reputation">
+          <h2>Tunnel Reputation</h2>
+          <p class="muted">Points come from helpful answers, room contributions, and quality posts—not likes.</p>
+          <div id="reputationTotal" class="empty-state">Loading reputation…</div>
+          <p class="muted">Helpful answer: +5 · Room contribution: +2 (once per day) · Quality post: +3</p>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <div id="communityBottomNav"></div>
+  <script>
+    if (window.matchMedia("(max-width: 768px)").matches) {
+      fetch("bottom-nav.html")
+        .then((response) => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.text();
+        })
+        .then((html) => {
+          const container = document.getElementById("communityBottomNav");
+          container.innerHTML = html;
+          const communityLink = container.querySelector('a[href="community.html"]');
+          communityLink?.classList.add("active");
+          communityLink?.setAttribute("aria-current", "page");
+        })
+        .catch((error) => console.error("Could not load mobile navigation:", error));
+    }
+  </script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc,
+      query, where, orderBy, limit, onSnapshot, serverTimestamp, Timestamp,
+      arrayUnion, runTransaction, writeBatch
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    const config = {
+      apiKey: "AIzaSyARFZiBsFAtgKAtWtMnyka52PORQFolijI",
+      authDomain: "urbannoir-13ce8.firebaseapp.com",
+      projectId: "urbannoir-13ce8",
+      storageBucket: "urbannoir-13ce8.firebasestorage.app",
+      messagingSenderId: "1059246827383",
+      appId: "1:1059246827383:web:caa91c40c408d46e3b6372"
+    };
+    const app = initializeApp(config, "hiddenTunnelCommunity");
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const $ = (id) => document.getElementById(id);
+    const esc = (value) => String(value ?? "").replace(/[&<>'"]/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
+    }[char]));
+    const status = (message) => { $("communityStatus").textContent = message; };
+    let activeUser = null;
+    let profile = {};
+    let activeRoomId = null;
+    let ownedQuestionIds = new Set();
+    let stopRooms = null;
+    let stopRoomMessages = null;
+    let stopQuestions = null;
+    let expiryTimer = null;
+
+    $("ephemeralToggle").addEventListener("change", () => {
+      $("expiryChoice").disabled = !$("ephemeralToggle").checked;
+    });
+
+    function awardPoints(uid, eventId, points, reason) {
+      const safeEventId = `${uid}_${eventId}`.replace(/[^A-Za-z0-9_-]/g, "_");
+      return setDoc(doc(db, "reputationEvents", safeEventId), {
+        uid, points, reason, createdAt: serverTimestamp()
+      }, { merge: false }).catch((error) => {
+        if (error.code !== "already-exists") throw error;
+      });
+    }
+
+    function renderPost(post) {
+      const identity = post.anonymous ? "Anonymous" : (post.displayName || "Community member");
+      const expiresAt = post.expiresAt?.toDate?.();
+      const expiresCopy = expiresAt ? ` · expires ${expiresAt.toLocaleDateString()}` : "";
+      const topics = (post.topics || []).map((topic) => `<span class="topic-chip">#${esc(topic)}</span>`).join(" ");
+      return `<article class="community-item">
+        <h3>${esc(identity)} <small>${post.anonymous ? "· identity hidden" : ""}${esc(expiresCopy)}</small></h3>
+        <p>${esc(post.text)}</p><div class="topic-list">${topics}</div>
+      </article>`;
+    }
+
+    function listenPublicTunnels() {
+      onSnapshot(query(collection(db, "tunnelPosts"), orderBy("createdAt", "desc"), limit(60)), (snapshot) => {
+        const now = Date.now();
+        clearTimeout(expiryTimer);
+        const visible = snapshot.docs.filter((item) => {
+          const expiry = item.data().expiresAt?.toMillis?.();
+          return !expiry || expiry > now;
+        });
+        const nextExpiry = snapshot.docs
+          .map((item) => item.data().expiresAt?.toMillis?.())
+          .filter((expiry) => expiry && expiry > now)
+          .sort((a, b) => a - b)[0];
+        if (nextExpiry) {
+          expiryTimer = window.setTimeout(() => {
+            const refreshed = snapshot.docs.filter((item) => {
+              const expiry = item.data().expiresAt?.toMillis?.();
+              return !expiry || expiry > Date.now();
+            });
+            $("tunnelPosts").innerHTML = refreshed.length
+              ? refreshed.map((item) => renderPost(item.data())).join("")
+              : '<p class="empty-state">No posts yet. Start the conversation.</p>';
+            renderRadar(refreshed.map((item) => item.data()));
+          }, Math.max(0, nextExpiry - now + 100));
+        }
+        $("tunnelPosts").innerHTML = visible.length
+          ? visible.map((item) => renderPost(item.data())).join("")
+          : '<p class="empty-state">No posts yet. Start the conversation.</p>';
+        renderRadar(visible.map((item) => item.data()));
+      }, (error) => {
+        console.error("Could not load community posts:", error);
+        $("tunnelPosts").innerHTML = '<p class="empty-state">Could not load posts. Check Firestore access.</p>';
+      });
+    }
+
+    $("tunnelPostForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!activeUser) return;
+      const button = event.currentTarget.querySelector("button[type=submit]");
+      button.disabled = true;
+      try {
+        const anonymous = $("anonymousToggle").checked;
+        const expiresDays = $("ephemeralToggle").checked ? Number($("expiryChoice").value) : null;
+        const topics = $("tunnelTopics").value.split(",").map((topic) => topic.trim().replace(/^#/, "").slice(0, 30)).filter(Boolean).slice(0, 8);
+        const post = {
+          text: $("tunnelText").value.trim(),
+          topics,
+          anonymous,
+          displayName: anonymous ? "" : (profile.fullName || profile.username || activeUser.displayName || "Community member"),
+          createdAt: serverTimestamp(),
+          expiresAt: expiresDays ? Timestamp.fromDate(new Date(Date.now() + expiresDays * 86400000)) : null
+        };
+        const batch = writeBatch(db);
+        const postRef = doc(collection(db, "tunnelPosts"));
+        batch.set(postRef, post);
+        batch.set(doc(db, "communityIdentityLinks", `post_${postRef.id}`), {
+          uid: activeUser.uid, itemId: postRef.id, itemType: "post", anonymous, createdAt: serverTimestamp()
+        });
+        await batch.commit();
+        await awardPoints(activeUser.uid, `quality_${postRef.id}`, 3, "Quality post");
+        event.currentTarget.reset();
+        $("anonymousToggle").checked = true;
+        $("expiryChoice").disabled = true;
+        status("Your post is live.");
+      } catch (error) {
+        console.error("Could not publish tunnel post:", error);
+        status(`Post failed: ${error.message}`);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    function renderRadar(posts) {
+      const counts = new Map();
+      posts.forEach((post) => (post.topics || []).forEach((topic) => {
+        const normalized = String(topic).toLowerCase();
+        if (normalized) counts.set(normalized, (counts.get(normalized) || 0) + 1);
+      }));
+      getDocs(query(collection(db, "communityQuestions"), orderBy("createdAt", "desc"), limit(40)))
+        .then((snapshot) => snapshot.docs.forEach((item) => {
+          (item.data().topics || []).forEach((topic) => {
+            const normalized = String(topic).toLowerCase();
+            if (normalized) counts.set(normalized, (counts.get(normalized) || 0) + 1);
+          });
+        }))
+        .catch((error) => console.error("Could not add questions to radar:", error))
+        .finally(() => {
+          const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12);
+          $("trendingTopics").innerHTML = sorted.length
+            ? sorted.map(([topic, count]) => `<span class="topic-chip">#${esc(topic)} · ${count}</span>`).join("")
+            : '<span class="empty-state">No trending topics yet.</span>';
+        });
+    }
+
+    function listenQuestions() {
+      stopQuestions?.();
+      stopQuestions = onSnapshot(query(collection(db, "communityQuestions"), orderBy("createdAt", "desc"), limit(40)), async (snapshot) => {
+        answerListeners.forEach((stop) => stop());
+        answerListeners.clear();
+        const questionsWithOwnership = snapshot.docs.map((item) => ({
+          item, isOwner: ownedQuestionIds.has(item.id)
+        }));
+        $("questionsList").innerHTML = snapshot.empty ? '<p class="empty-state">No questions yet.</p>' : questionsWithOwnership.map(({ item, isOwner }) => {
+          const question = item.data();
+          const displayName = question.anonymous ? "Anonymous" : (question.displayName || "Community member");
+          return `<article class="community-item" data-question-id="${esc(item.id)}" data-question-owner="${isOwner}">
+            <h3>${esc(question.title)}</h3><small>Asked by ${esc(displayName)}</small>
+            ${question.details ? `<p>${esc(question.details)}</p>` : ""}
+            <div class="answer-list" id="answers_${esc(item.id)}"><small>Loading answers…</small></div>
+            <form class="answer-form community-form" data-question-id="${esc(item.id)}">
+              <textarea maxlength="1800" placeholder="Write a helpful answer…" required></textarea>
+              <label class="community-check"><input type="checkbox" class="anonymous-answer"><span>Answer anonymously</span></label>
+              <button class="community-button" type="submit">Answer (+2)</button>
+            </form>
+          </article>`;
+        }).join("");
+        snapshot.docs.forEach((item) => listenAnswers(item.id));
+        renderRadar(snapshot.docs.map((item) => item.data()));
+      }, (error) => {
+        console.error("Could not load questions:", error);
+        $("questionsList").innerHTML = '<p class="empty-state">Could not load questions.</p>';
+      });
+    }
+
+    const answerListeners = new Map();
+    function listenAnswers(questionId) {
+      if (answerListeners.has(questionId)) return;
+      const target = $(`answers_${questionId}`);
+      if (!target) return;
+      const stop = onSnapshot(query(collection(db, "communityQuestions", questionId, "answers"), orderBy("createdAt", "asc"), limit(30)), (snapshot) => {
+        if (!$( `answers_${questionId}`)) return;
+        target.innerHTML = snapshot.empty ? '<small>No answers yet.</small>' : snapshot.docs.map((answerDoc) => {
+          const answer = answerDoc.data();
+          const label = answer.anonymous ? "Anonymous" : (answer.displayName || "Community member");
+          return `<div class="community-item"><small>${esc(label)}${answer.helpful ? " · Helpful (+5)" : ""}</small>
+            <p>${esc(answer.text)}</p>${activeUser && target.dataset.questionOwner === "true" && answer.helpful !== true
+              ? `<button type="button" data-helpful-answer="${esc(answerDoc.id)}" data-question-id="${esc(questionId)}">Mark helpful</button>` : ""}
+          </div>`;
+        }).join("");
+      }, (error) => {
+        console.error("Could not load answers:", error);
+        target.textContent = "Could not load answers.";
+      });
+      answerListeners.set(questionId, stop);
+    }
+
+    $("questionForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!activeUser) return;
+      const title = $("questionTitle").value.trim();
+      const details = $("questionDetails").value.trim();
+      try {
+        const questionRef = doc(collection(db, "communityQuestions"));
+        const batch = writeBatch(db);
+        batch.set(questionRef, {
+          title, details, anonymous: $("anonymousQuestion").checked,
+          displayName: $("anonymousQuestion").checked ? "" : (profile.fullName || profile.username || activeUser.displayName || "Community member"),
+          topics: title.toLowerCase().match(/[a-z0-9]{3,}/g)?.slice(0, 5) || [],
+          createdAt: serverTimestamp()
+        });
+        batch.set(doc(db, "communityIdentityLinks", `question_${questionRef.id}`), {
+          uid: activeUser.uid, itemId: questionRef.id, itemType: "question", anonymous: $("anonymousQuestion").checked, createdAt: serverTimestamp()
+        });
+        await batch.commit();
+        event.currentTarget.reset();
+      } catch (error) {
+        console.error("Could not ask question:", error);
+        status(`Question failed: ${error.message}`);
+      }
+    });
+
+    $("questionsList").addEventListener("submit", async (event) => {
+      if (!event.target.matches(".answer-form")) return;
+      event.preventDefault();
+      if (!activeUser) return;
+      const form = event.target;
+      const questionId = form.dataset.questionId;
+      const anonymous = form.querySelector(".anonymous-answer").checked;
+      try {
+      const answerText = form.querySelector("textarea").value.trim();
+        const answerRef = doc(collection(db, "communityQuestions", questionId, "answers"));
+        const batch = writeBatch(db);
+        batch.set(answerRef, {
+        text: answerText, anonymous,
+          displayName: anonymous ? "" : (profile.fullName || profile.username || activeUser.displayName || "Community member"),
+          helpful: false, createdAt: serverTimestamp()
+        });
+        batch.set(doc(db, "communityIdentityLinks", `answer_${answerRef.id}`), {
+          uid: activeUser.uid, itemId: answerRef.id, parentId: questionId, itemType: "answer", anonymous, createdAt: serverTimestamp()
+        });
+        await batch.commit();
+        await awardPoints(activeUser.uid, `answer_${answerRef.id}`, 2, "Community answer");
+        form.reset();
+      } catch (error) {
+        console.error("Could not add answer:", error);
+        status(`Answer failed: ${error.message}`);
+      }
+    });
+
+    $("questionsList").addEventListener("click", async (event) => {
+      const button = event.target.closest("[data-helpful-answer]");
+      if (!button || !activeUser) return;
+      try {
+        const questionSnap = await getDoc(doc(db, "communityQuestions", button.dataset.questionId));
+        const questionIdentity = await getDoc(doc(db, "communityIdentityLinks", `question_${button.dataset.questionId}`));
+        if (!questionSnap.exists() || !questionIdentity.exists() || questionIdentity.data().uid !== activeUser.uid) {
+          status("Only the person who asked this question can mark an answer helpful.");
+          return;
+        }
+        const answerRef = doc(db, "communityQuestions", button.dataset.questionId, "answers", button.dataset.helpfulAnswer);
+        const answerIdentity = await getDoc(doc(db, "communityIdentityLinks", `answer_${button.dataset.helpfulAnswer}`));
+        if (!answerIdentity.exists()) throw new Error("Could not identify the answer privately.");
+        if (answerIdentity.data().uid === activeUser.uid) {
+          status("You can’t award reputation to your own answer.");
+          return;
+        }
+        const awardId = `helpful_${button.dataset.helpfulAnswer}`;
+        await runTransaction(db, async (transaction) => {
+          const answerSnap = await transaction.get(answerRef);
+          if (!answerSnap.exists() || answerSnap.data().helpful) return;
+          transaction.update(answerRef, { helpful: true });
+        });
+        await awardPoints(answerIdentity.data().uid, awardId, 5, "Helpful answer");
+      } catch (error) {
+        console.error("Could not mark answer helpful:", error);
+        status(`Could not mark helpful: ${error.message}`);
+      }
+    });
+
+    function makeInviteCode() {
+      const bytes = crypto.getRandomValues(new Uint8Array(8));
+      return Array.from(bytes, (byte) => (byte % 36).toString(36)).join("").toUpperCase();
+    }
+    function listenMyRooms(uid) {
+      if (stopRooms) stopRooms();
+      stopRooms = onSnapshot(query(collection(db, "secretRooms"), where("memberUids", "array-contains", uid), limit(50)), (snapshot) => {
+        $("roomsList").innerHTML = snapshot.empty ? '<p class="empty-state">You haven’t joined any rooms yet.</p>' : snapshot.docs.map((item) => {
+          const room = item.data();
+          return `<article class="community-item"><h3>${esc(room.name)}</h3><small>${esc(room.topic || "Community")} · private</small>
+            ${room.createdBy === uid ? `<p>Invite code: <strong>${esc(room.inviteCode)}</strong></p><button type="button" data-copy-invite="${esc(room.inviteCode)}">Copy invite</button>` : ""}
+            <button type="button" data-open-room="${esc(item.id)}" data-room-name="${esc(room.name)}">Open room</button>
+          </article>`;
+        }).join("");
+      }, (error) => {
+        console.error("Could not load rooms:", error);
+        $("roomsList").innerHTML = '<p class="empty-state">Could not load rooms. Check private-room Firestore rules.</p>';
+      });
+    }
+
+    $("roomCreateForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!activeUser) return;
+      try {
+        const inviteCode = makeInviteCode();
+        const roomName = $("roomName").value.trim();
+        const roomRef = await addDoc(collection(db, "secretRooms"), {
+          name: roomName, topic: $("roomTopic").value,
+          createdBy: activeUser.uid, memberUids: [activeUser.uid],
+          inviteCode, createdAt: serverTimestamp()
+        });
+        event.currentTarget.reset();
+        status(`Room created. Share invite code ${inviteCode} with people you trust.`);
+        await openRoom(roomRef.id, roomName);
+      } catch (error) {
+        console.error("Could not create private room:", error);
+        status(`Room creation failed: ${error.message}`);
+      }
+    });
+
+    $("roomJoinForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!activeUser) return;
+      try {
+        const matches = await getDocs(query(collection(db, "secretRooms"), where("inviteCode", "==", $("roomInvite").value.trim().toUpperCase()), limit(1)));
+        if (matches.empty) { status("That invite code isn’t valid."); return; }
+        const roomDoc = matches.docs[0];
+        await updateDoc(roomDoc.ref, { memberUids: arrayUnion(activeUser.uid) });
+        event.currentTarget.reset();
+        status("You joined the room.");
+      } catch (error) {
+        console.error("Could not join private room:", error);
+        status(`Could not join: ${error.message}`);
+      }
+    });
+
+    async function openRoom(roomId, name) {
+      activeRoomId = roomId;
+      $("activeRoomTitle").textContent = name;
+      $("roomChat").hidden = false;
+      if (stopRoomMessages) stopRoomMessages();
+      stopRoomMessages = onSnapshot(query(collection(db, "secretRooms", roomId, "messages"), orderBy("createdAt", "asc"), limit(80)), (snapshot) => {
+        $("roomMessages").innerHTML = snapshot.empty ? '<p class="empty-state">Start the conversation.</p>' : snapshot.docs.map((item) => {
+          const message = item.data();
+          return `<article class="community-item"><small>${esc(message.displayName || "Room member")}</small><p>${esc(message.text)}</p></article>`;
+        }).join("");
+        $("roomMessages").scrollTop = $("roomMessages").scrollHeight;
+      }, (error) => {
+        console.error("Could not load room messages:", error);
+        status(`Could not load room: ${error.message}`);
+      });
+    }
+
+    $("roomsList").addEventListener("click", async (event) => {
+      const copyButton = event.target.closest("[data-copy-invite]");
+      if (copyButton) {
+        try { await navigator.clipboard.writeText(copyButton.dataset.copyInvite); status("Invite code copied."); }
+        catch (error) { status(`Copy the invite code manually: ${copyButton.dataset.copyInvite}`); }
+        return;
+      }
+      const openButton = event.target.closest("[data-open-room]");
+      if (openButton) await openRoom(openButton.dataset.openRoom, openButton.dataset.roomName);
+    });
+
+    $("roomMessageForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!activeUser || !activeRoomId) return;
+      const text = $("roomMessage").value.trim();
+      try {
+        await addDoc(collection(db, "secretRooms", activeRoomId, "messages"), {
+          text, authorUid: activeUser.uid,
+          displayName: profile.fullName || profile.username || "Room member",
+          createdAt: serverTimestamp()
+        });
+        $("roomMessage").value = "";
+        const day = new Date().toISOString().slice(0, 10);
+        await awardPoints(activeUser.uid, `room_${day}`, 2, "Daily room contribution");
+      } catch (error) {
+        console.error("Could not send room message:", error);
+        status(`Message failed: ${error.message}`);
+      }
+    });
+
+    $("identityForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!activeUser) return;
+      const slug = $("profileSlug").value.trim().toLowerCase();
+      if (slug && !/^[a-z0-9_-]{3,24}$/.test(slug)) {
+        status("Profile URL must be 3–24 letters, numbers, underscores, or hyphens.");
+        return;
+      }
+      try {
+        if (slug) {
+          const existing = await getDocs(query(collection(db, "users"), where("publicSlug", "==", slug), limit(2)));
+          if (existing.docs.some((item) => item.id !== activeUser.uid)) { status("That profile URL is already taken."); return; }
+        }
+        await updateDoc(doc(db, "users", activeUser.uid), {
+          publicSlug: slug, profileTheme: $("profileTheme").value,
+          bio: $("profileBio").value.trim()
+        });
+        profile = { ...profile, publicSlug: slug, profileTheme: $("profileTheme").value, bio: $("profileBio").value.trim() };
+        showProfileLink();
+        status("Your digital identity is saved.");
+      } catch (error) {
+        console.error("Could not save digital identity:", error);
+        status(`Could not save identity: ${error.message}`);
+      }
+    });
+
+    function showProfileLink() {
+      $("profileLink").textContent = profile.publicSlug
+        ? `Public link: ${location.origin}${location.pathname}?profile=${encodeURIComponent(profile.publicSlug)}`
+        : "Choose a unique handle to create your public profile link.";
+      const badges = Array.isArray(profile.badges) ? profile.badges : [];
+      $("profileBadges").innerHTML = badges.map((badge) => `<span class="topic-chip">${esc(badge)}</span>`).join("");
+    }
+
+    async function showPublicProfile(slug) {
+      $("identityForm").hidden = true;
+      const results = await getDocs(query(collection(db, "users"), where("publicSlug", "==", slug), limit(1)));
+      const target = $("publicProfileView");
+      target.hidden = false;
+      target.className = "public-profile-view";
+      if (results.empty) { target.textContent = "Public profile not found."; return; }
+      const data = results.docs[0].data();
+      target.dataset.theme = data.profileTheme || "signal";
+      target.innerHTML = `${data.photo ? `<img src="${esc(data.photo)}" alt="" width="72" height="72" style="border-radius:50%;object-fit:cover">` : ""}
+        <h3>${esc(data.fullName || data.username || "Tunnel member")}</h3>
+        <p>${esc(data.bio || "No bio yet.")}</p>
+        <p>Reputation: ${Number(data.reputationPoints || 0)}</p>
+        <div class="topic-list">${(data.badges || []).map((badge) => `<span class="topic-chip">${esc(badge)}</span>`).join("")}</div>`;
+    }
+
+    async function loadReputation(uid) {
+      try {
+        const snapshot = await getDocs(query(collection(db, "reputationEvents"), where("uid", "==", uid), limit(300)));
+        const total = snapshot.docs.reduce((sum, item) => sum + (Number(item.data().points) || 0), 0);
+        $("reputationTotal").textContent = `${total} reputation points`;
+        const earned = [];
+        if (total >= 5) earned.push("Helpful voice");
+        if (total >= 15) earned.push("Tunnel builder");
+        if (total >= 30) earned.push("Community guide");
+        profile.badges = earned;
+        $("profileBadges").innerHTML = earned.map((badge) => `<span class="topic-chip">${esc(badge)}</span>`).join("");
+        await updateDoc(doc(db, "users", uid), { reputationPoints: total, badges: earned });
+      } catch (error) {
+        console.error("Could not load reputation:", error);
+        $("reputationTotal").textContent = "Reputation unavailable.";
+      }
+    }
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        status("Sign in to use community features. <a href=\"login.html\">Sign in</a>");
+        $("communityStatus").innerHTML = 'Sign in to use community features. <a href="login.html">Sign in</a>';
+        $("tunnelPostForm").querySelectorAll("input,textarea,select,button").forEach((element) => { element.disabled = true; });
+        $("questionForm").querySelectorAll("input,textarea,select,button").forEach((element) => { element.disabled = true; });
+        $("roomCreateForm").querySelectorAll("input,textarea,select,button").forEach((element) => { element.disabled = true; });
+        $("roomJoinForm").querySelectorAll("input,textarea,select,button").forEach((element) => { element.disabled = true; });
+        return;
+      }
+      activeUser = user;
+      $("communityStatus").textContent = "Connected. Your identity is hidden on anonymous posts.";
+      try {
+        const profileSnap = await getDoc(doc(db, "users", user.uid));
+        profile = profileSnap.exists() ? profileSnap.data() : {};
+        try {
+          const identityLinks = await getDocs(query(collection(db, "communityIdentityLinks"), where("uid", "==", user.uid), limit(300)));
+          ownedQuestionIds = new Set(identityLinks.docs
+            .filter((item) => item.data().itemType === "question")
+            .map((item) => item.data().itemId));
+          listenQuestions();
+        } catch (error) {
+          console.error("Could not load private question ownership:", error);
+          ownedQuestionIds = new Set();
+        }
+        $("profileSlug").value = profile.publicSlug || "";
+        $("profileTheme").value = profile.profileTheme || "signal";
+        $("profileBio").value = profile.bio || "";
+        showProfileLink();
+        await loadReputation(user.uid);
+        listenMyRooms(user.uid);
+      } catch (error) {
+        console.error("Could not load community profile:", error);
+        status(`Profile loading failed: ${error.message}`);
+      }
+      if (new URLSearchParams(location.search).has("profile")) {
+        await showPublicProfile(new URLSearchParams(location.search).get("profile"));
+      }
+    });
+
+    listenPublicTunnels();
+    listenQuestions();
+    window.addEventListener("beforeunload", () => {
+      stopRooms?.();
+      stopRoomMessages?.();
+      stopQuestions?.();
+      clearTimeout(expiryTimer);
+      answerListeners.forEach((stop) => stop());
+    });
+  </script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

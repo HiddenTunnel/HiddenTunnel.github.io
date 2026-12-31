@@ -15,6 +15,7 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { commentControlsHTML, installPostComments } from "./post-comments.js";
 
 const API_URL = "https://urbannoir-api.mushfiquemonowarnamir2006.workers.dev";
 const DEVELOPER_UID = "0i7GjUrq23YjXcn7XcwIuw6o5Xi1";
@@ -33,6 +34,7 @@ const auth = getAuth(app);
 
 let currentFirebaseUser = null;
 let allFetchedPosts = [];
+let feedLoadVersion = 0;
 
 const $ = (id) => document.getElementById(id);
 const glow = $("mouse-glow");
@@ -59,6 +61,25 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .tweet-actions a, .tweet-actions button { background:none; border:0; color:#aaa; font:inherit; font-size:.85rem; cursor:pointer; text-decoration:none; }
   .tweet-actions a:hover, .tweet-actions button:hover { color:var(--green); }
   .tweet-actions .tweet-delete:hover { color:var(--red); }
+  .tweet-comments-toggle { margin-top:10px; padding:0; border:0; background:none; color:#aaa; font:inherit; font-size:.85rem; cursor:pointer; }
+  .tweet-comments-toggle:hover { color:var(--green); }
+  .tweet-comments { margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,.08); }
+  .comment-list { display:flex; flex-direction:column; gap:10px; }
+  .post-comment { padding:9px 10px; border-radius:10px; background:rgba(255,255,255,.035); }
+  .post-comment-header { display:flex; justify-content:space-between; gap:10px; color:#aaa; font-size:.76rem; }
+  .post-comment-header strong { color:#eee; }
+  .post-comment-header time { flex:0 0 auto; color:#777; }
+  .post-comment-body { margin:5px 0; color:#ddd; font-size:.88rem; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .post-comment-actions { display:flex; gap:12px; }
+  .post-comment-actions button,.comment-edit-form button,.comment-load-more { padding:0; border:0; background:none; color:#aaa; font:inherit; font-size:.76rem; cursor:pointer; }
+  .post-comment-actions button:hover,.comment-edit-form button:hover,.comment-load-more:hover { color:var(--green); }
+  .comment-form,.comment-edit-form { display:flex; align-items:flex-end; gap:8px; margin-top:10px; }
+  .comment-form textarea,.comment-edit-form textarea { flex:1; min-width:0; resize:vertical; border:1px solid rgba(255,255,255,.12); border-radius:9px; padding:8px; background:#0b0b0b; color:#fff; font:inherit; font-size:.85rem; }
+  .comment-form button,.comment-edit-form button[type="submit"] { padding:7px 13px; border:0; border-radius:18px; background:var(--green); color:#000; font:inherit; font-size:.8rem; font-weight:700; cursor:pointer; }
+  .comment-form button:disabled,.comment-edit-form button:disabled { opacity:.55; cursor:wait; }
+  .comment-status { margin-top:7px; color:#888; font-size:.78rem; }
+  .comment-status.error { color:#ff7777; }
+  .comment-load-more { margin-top:8px; color:var(--green); }
   .tweet-repost-by { color:#aaa; font-size:.76rem; margin:0 0 8px 2px; }
   .tweet-repost-by strong { color:var(--green); }
   @media(max-width:600px) { .tweet { padding:14px; gap:10px; } .tweet-img { max-height:420px; } }
@@ -107,7 +128,7 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
   currentFirebaseUser = user;
-  loadFeed(); // loads once, after we know who is signed in
+  if (user) loadFeed();
 
   if (!user) return applyProfilePhotoToDOM("assets/svg/user.svg");
   if (user.photoURL) setProfilePhoto(user.photoURL);
@@ -184,6 +205,7 @@ function tweetHTML(post) {
           <button type="button" class="tweet-share" data-id="${id}">Share</button>
           ${canDelete ? `<button type="button" class="tweet-delete" data-id="${id}">Delete</button>` : ""}
         </div>
+        ${commentControlsHTML(post)}
       </div>
     </article>`;
 }
@@ -197,61 +219,68 @@ function renderPosts(posts) {
 
 async function loadFeed() {
   if (!feed) return;
+  const requestVersion = ++feedLoadVersion;
   try {
     const response = await fetch(`${API_URL}/posts?limit=30`);
     const data = await response.json();
     if (!response.ok || !data.success) throw new Error(data.error || `HTTP ${response.status}`);
-    allFetchedPosts = data.posts || [];
-    const repostByPostId = new Map();
-    try {
-      if (currentFirebaseUser) {
-        const repostSnapshot = await getDocs(query(collection(db, "reposts"), orderBy("createdAt", "desc"), limit(100)));
-        repostSnapshot.docs.forEach((repostDoc) => {
-          const repost = repostDoc.data();
-          const originalId = String(repost.originalPostId || "");
-          if (originalId && !repostByPostId.has(originalId)) repostByPostId.set(originalId, repost);
-        });
-      }
-    } catch (error) {
-      console.error("Could not load community reposts:", error);
-    }
-    const deduplicatedPosts = new Map();
-    allFetchedPosts.forEach((post) => {
+    if (requestVersion !== feedLoadVersion) return;
+    const uniquePosts = new Map();
+    (data.posts || []).forEach((post) => {
       const postId = String(post.id || "");
-      if (postId && !deduplicatedPosts.has(postId)) deduplicatedPosts.set(postId, post);
+      if (postId && !uniquePosts.has(postId)) uniquePosts.set(postId, post);
     });
-    repostByPostId.forEach((repost, originalId) => {
-      const originalPost = deduplicatedPosts.get(originalId) || repost.originalPost;
-      if (originalPost) {
-        deduplicatedPosts.set(originalId, {
+    allFetchedPosts = [...uniquePosts.values()];
+    handleSearchFilter();
+    if (!currentFirebaseUser) return;
+
+    try {
+      const repostSnapshot = await getDocs(query(collection(db, "reposts"), orderBy("createdAt", "desc"), limit(100)));
+      if (requestVersion !== feedLoadVersion) return;
+      const mergedPosts = new Map(allFetchedPosts.map((post) => [String(post.id), post]));
+      repostSnapshot.docs.forEach((repostDoc) => {
+        const repost = repostDoc.data();
+        const originalId = String(repost.originalPostId || "");
+        if (!originalId) return;
+        const originalPost = mergedPosts.get(originalId) || repost.originalPost;
+        if (!originalPost) return;
+        mergedPosts.set(originalId, {
           ...originalPost,
           id: originalId,
           repostByName: repost.repostByName || "A member",
           repostCreatedAt: repost.createdAt?.toDate?.().toISOString?.() || ""
         });
-      }
-    });
-    allFetchedPosts = [...deduplicatedPosts.values()].sort((a, b) => {
-      const time = (post) => {
-        const value = post.repostCreatedAt || post.created_at || post.timestamp || 0;
-        const parsed = new Date(value).getTime();
-        return Number.isNaN(parsed) ? 0 : parsed;
-      };
-      return time(b) - time(a);
-    });
-    handleSearchFilter();
+      });
+      allFetchedPosts = [...mergedPosts.values()].sort((a, b) => {
+        const time = (post) => {
+          const value = post.repostCreatedAt || post.created_at || post.timestamp || 0;
+          const parsed = new Date(value).getTime();
+          return Number.isNaN(parsed) ? 0 : parsed;
+        };
+        return time(b) - time(a);
+      });
+      handleSearchFilter();
+    } catch (error) {
+      console.error("Could not load community reposts:", error);
+    }
   } catch (error) {
+    if (requestVersion !== feedLoadVersion) return;
     console.error("Error fetching feed:", error);
     feed.innerHTML = `<p style="color:#ff4d4d;">Failed to load posts: ${escapeHTML(error.message)}</p>`;
   }
 }
+
+loadFeed();
+installPostComments(feed, API_URL, () => currentFirebaseUser, DEVELOPER_UID);
 
 feed?.addEventListener("click", async (e) => {
   const el = e.target.closest("[data-id]");
   if (!el) return;
   const postId = el.dataset.id;
 
-  if (el.classList.contains("tweet-download")) {
+  if (el.classList.contains("tweet-comments-toggle")) {
+    return;
+  } else if (el.classList.contains("tweet-download")) {
     fetch(`${API_URL}/download`, {
       method: "POST", keepalive: true,
       headers: { "Content-Type": "application/json" },
@@ -310,8 +339,11 @@ feed?.addEventListener("click", async (e) => {
     try {
       const response = await fetch(`${API_URL}/posts`, {
         method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ postId, requestingUid: currentFirebaseUser?.uid || "" })
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${await currentFirebaseUser.getIdToken()}`
+        },
+        body: JSON.stringify({ postId })
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || "Unauthorized");

@@ -153,6 +153,7 @@
         <li><a href="index.html" class="active"><img src="assets/svg/home.svg" class="nav-icon" alt="Home"><span>Home</span></a></li>
         <li><a href="user.html"><img src="assets/svg/chat.svg" class="nav-icon" alt="Chats"><span>Chats</span></a></li>
         <li><a href="friends.html"><img src="assets/svg/friends.svg" class="nav-icon" alt="Friends"><span>Friends</span></a></li>
+        <li><a href="community.html"><span>Community</span></a></li>
         <li><a href="notification.html"><img src="assets/svg/notification.svg" class="nav-icon" alt="Notifications"><span>Notifications</span></a></li>
         <li><a href="settings.html"><img src="assets/svg/setting.svg" class="nav-icon" alt="Settings"><span>Settings</span></a></li>
       </ul>
@@ -191,6 +192,7 @@
     <div class="hero-buttons">
       <a href="user.html" class="btn-primary flicker-light">Spray Message</a>
       <a href="friends.html" class="btn-secondary dark-shadow">Find Crew</a>
+      <a href="community.html" class="btn-secondary dark-shadow">Community Tunnels</a>
     </div>
 
     <div class="publish-book-card">
@@ -226,7 +228,9 @@
         <button type="button" id="clearSearchBtn" class="clear-search-btn" title="Clear search">&times;</button>
       </div>
     </div>
-    <div id="booksContainer"></div>
+    <div id="booksContainer" aria-live="polite">
+      <p class="feed-loading">Loading posts...</p>
+    </div>
   </section>
 
   <!-- Preloader Script -->

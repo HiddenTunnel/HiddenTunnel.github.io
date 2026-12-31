@@ -149,7 +149,38 @@
             word-wrap: break-word;
             position: relative;
             animation: fadeIn 0.12s ease-out;
-            contain: content;
+        }
+
+        .message-bubble.has-reply {
+            padding-top: 7px;
+        }
+
+        .message-text {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .message-reply-quote {
+            margin-bottom: 6px;
+            padding: 5px 8px;
+            border-left: 2px solid currentColor;
+            border-radius: 4px;
+            background: rgba(0, 0, 0, .12);
+            opacity: .8;
+            font-size: .78rem;
+        }
+
+        .message-reply-quote strong,
+        .message-reply-quote span {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .message-reply-quote strong {
+            margin-bottom: 2px;
+            font-size: .72rem;
         }
 
         @keyframes fadeIn {
@@ -208,20 +239,20 @@
         .message-reactions {
             display: flex;
             flex-wrap: wrap;
-            gap: 5px;
-            margin-top: 7px;
+            gap: 4px;
+            margin-top: 5px;
         }
 
-        .message-reactions button,
-        .reaction-picker button {
-            min-width: 32px;
-            min-height: 30px;
-            padding: 3px 7px;
-            border: 1px solid rgba(255,255,255,.16);
-            border-radius: 18px;
-            background: rgba(0,0,0,.2);
+        .message-reactions button {
+            min-width: 27px;
+            min-height: 23px;
+            padding: 1px 6px;
+            border: 1px solid rgba(255,255,255,.12);
+            border-radius: 14px;
+            background: rgba(0,0,0,.16);
             color: inherit;
             font: inherit;
+            font-size: .72rem;
             cursor: pointer;
         }
 
@@ -230,47 +261,100 @@
             background: rgba(63,169,169,.2);
         }
 
-        .reaction-picker {
-            position: relative;
-            display: inline-block;
-            margin-top: 5px;
-        }
-
-        .reaction-picker summary {
+        .message-action-bar {
+            position: fixed;
+            z-index: 100;
             display: flex;
-            width: 30px;
-            height: 30px;
             align-items: center;
-            justify-content: center;
-            border: 1px solid rgba(255,255,255,.16);
-            border-radius: 50%;
-            color: inherit;
-            cursor: pointer;
-            list-style: none;
+            gap: 3px;
+            padding: 5px;
+            border: 1px solid rgba(255,255,255,.12);
+            border-radius: 24px;
+            background: #171717;
+            box-shadow: 0 6px 20px rgba(0,0,0,.45);
         }
 
-        .reaction-picker summary::-webkit-details-marker {
+        .message-action-bar[hidden] {
             display: none;
         }
 
-        .reaction-picker > div {
-            position: absolute;
-            bottom: 100%;
-            left: 0;
-            z-index: 2;
-            display: flex;
-            gap: 3px;
-            padding: 4px;
-            border: 1px solid rgba(255,255,255,.16);
+        .message-action-bar button {
+            display: grid;
+            min-width: 34px;
+            height: 34px;
+            place-items: center;
+            padding: 0 7px;
+            border: 0;
             border-radius: 18px;
-            background: #111;
+            background: transparent;
+            color: #eee;
+            font: inherit;
+            font-size: 1.12rem;
+            cursor: pointer;
         }
 
-        .reaction-picker > div button {
-            min-width: 30px;
-            min-height: 30px;
-            padding: 2px;
+        .message-action-bar button:hover,
+        .message-action-bar button.active {
+            background: rgba(255,255,255,.12);
+        }
+
+        .message-action-bar .reply-message-btn {
+            min-width: 56px;
+            font-size: .76rem;
+            font-weight: 600;
+        }
+
+        .message-action-bar button:focus-visible,
+        .message-reactions button:focus-visible {
+            outline: 2px solid var(--green);
+            outline-offset: 2px;
+        }
+
+        .reply-preview {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin: 0 4px 8px;
+            padding: 7px 10px;
+            border-left: 2px solid var(--green);
+            border-radius: 5px;
+            background: #191919;
+        }
+
+        .reply-preview.visible {
+            display: flex;
+        }
+
+        .reply-preview-copy {
+            min-width: 0;
+            color: #aaa;
+            font-size: .76rem;
+        }
+
+        .reply-preview-copy strong,
+        .reply-preview-copy span {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .reply-preview-copy strong {
+            margin-bottom: 2px;
+            color: var(--green);
+        }
+
+        .reply-preview button {
+            flex: 0 0 28px;
+            width: 28px;
+            height: 28px;
+            border: 0;
+            border-radius: 50%;
+            background: transparent;
+            color: #aaa;
             font-size: 1rem;
+            cursor: pointer;
         }
 
         .chat-input-wrapper {
@@ -289,6 +373,7 @@
 
         .chat-input-form input {
             flex: 1;
+            min-width: 0;
             background: #050505;
             border: 1px solid rgba(63, 169, 169, 0.2);
             border-radius: 24px;
@@ -632,6 +717,36 @@
             .message-bubble {
                 max-width: 88%;
             }
+
+            .peer-info h3 {
+                max-width: calc(100vw - 130px);
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+        }
+
+        @media (max-width: 380px) {
+            .chat-input-wrapper {
+                padding-right: 8px;
+                padding-left: 8px;
+            }
+
+            .chat-input-form {
+                gap: 6px;
+            }
+
+            .chat-media-btn,
+            .send-btn {
+                flex-basis: 36px;
+                width: 36px;
+                height: 36px;
+            }
+
+            .chat-input-form input {
+                padding-right: 10px;
+                padding-left: 10px;
+            }
         }
     </style>
 </head>
@@ -677,6 +792,13 @@
         <!-- Chat Input Form -->
         <div class="chat-input-wrapper">
             <input type="file" id="photoMessageInput" class="chat-media-input" accept="image/*">
+            <div class="reply-preview" id="replyPreview">
+                <div class="reply-preview-copy">
+                    <strong id="replyPreviewSender"></strong>
+                    <span id="replyPreviewText"></span>
+                </div>
+                <button type="button" id="cancelReplyBtn" aria-label="Cancel reply">×</button>
+            </div>
             <form class="chat-input-form" id="chatForm">
                 <button type="button" class="chat-media-btn" id="sharePhotoBtn" aria-label="Share a photo" title="Share a photo">📷</button>
                 <button type="button" class="chat-media-btn" id="recordVoiceBtn" aria-label="Record a voice message" title="Record a voice message">🎙️</button>
@@ -690,6 +812,7 @@
         </div>
         </section>
     </div>
+    <div class="message-action-bar" id="messageActionBar" role="toolbar" aria-label="Message actions" hidden></div>
 
     <!-- Peer Profile Modal -->
     <div class="profile-modal-overlay" id="profileModal">
@@ -722,7 +845,7 @@
             setDoc, 
             updateDoc, 
             arrayRemove,
-            arrayUnion,
+            runTransaction,
             where
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
         import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -765,6 +888,11 @@
         const friendSearch = document.getElementById('friendSearch');
         const previousFriend = document.getElementById('previousFriend');
         const nextFriend = document.getElementById('nextFriend');
+        const replyPreview = document.getElementById('replyPreview');
+        const replyPreviewSender = document.getElementById('replyPreviewSender');
+        const replyPreviewText = document.getElementById('replyPreviewText');
+        const cancelReplyBtn = document.getElementById('cancelReplyBtn');
+        const messageActionBar = document.getElementById('messageActionBar');
 
         const profileModal = document.getElementById('profileModal');
         const closeModalBtn = document.getElementById('closeModalBtn');
@@ -787,6 +915,11 @@
         let voiceChunks = [];
         let voiceRecordingTimer = null;
         let discardVoiceOnUnload = false;
+        let replyingTo = null;
+        let messagePressTimer = null;
+        let messagePressStart = null;
+        let longPressClickUntil = 0;
+        let activeActionMessage = null;
 
         const reactionOptions = ["👍", "❤️", "😂", "😮", "🔥"];
 
@@ -1028,9 +1161,29 @@
         chatMessages.addEventListener("pointerdown", (event) => {
             if (event.isPrimary && (event.pointerType === "touch" || event.button === 0)) {
                 swipeStart = { x: event.clientX, y: event.clientY };
+                const bubble = event.target.closest(".message-bubble");
+                if (bubble && !event.target.closest("button, audio")) {
+                    clearTimeout(messagePressTimer);
+                    messagePressStart = { x: event.clientX, y: event.clientY };
+                    messagePressTimer = window.setTimeout(() => {
+                        swipeStart = null;
+                        longPressClickUntil = Date.now() + 700;
+                        const rect = bubble.getBoundingClientRect();
+                        showMessageActions(bubble, rect.left + rect.width / 2, rect.top);
+                    }, 520);
+                }
+            }
+        });
+        chatMessages.addEventListener("pointermove", (event) => {
+            if (!messagePressStart) return;
+            if (Math.hypot(event.clientX - messagePressStart.x, event.clientY - messagePressStart.y) > 10) {
+                clearTimeout(messagePressTimer);
+                messagePressStart = null;
             }
         });
         chatMessages.addEventListener("pointerup", (event) => {
+            clearTimeout(messagePressTimer);
+            messagePressStart = null;
             if (!swipeStart) return;
             const deltaX = event.clientX - swipeStart.x;
             const deltaY = event.clientY - swipeStart.y;
@@ -1039,7 +1192,17 @@
                 switchFriend(deltaX < 0 ? 1 : -1);
             }
         });
-        chatMessages.addEventListener("pointercancel", () => { swipeStart = null; });
+        chatMessages.addEventListener("pointercancel", () => {
+            clearTimeout(messagePressTimer);
+            messagePressStart = null;
+            swipeStart = null;
+        });
+        chatMessages.addEventListener("contextmenu", (event) => {
+            const bubble = event.target.closest(".message-bubble");
+            if (!bubble) return;
+            event.preventDefault();
+            showMessageActions(bubble, event.clientX, event.clientY);
+        });
 
         function listenMessages() {
             updateDoc(doc(db, "chats", chatId), {
@@ -1088,6 +1251,9 @@
             lastSenderId = msg.senderId;
 
             bubble.className = `message-bubble ${isSent ? 'sent' : 'received'}`;
+            bubble.dataset.messageId = messageId;
+            bubble.dataset.senderId = msg.senderId || "";
+            bubble.dataset.senderName = msg.senderName || (isSent ? "You" : peerName.textContent || "Message");
 
             if (sameSender) {
                 bubble.style.marginTop = "-6px";
@@ -1099,31 +1265,137 @@
                 ? new Date(msg.timestamp.toDate()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) 
                 : '';
 
-            let senderNameHTML = "";
-            if (!isSent && !sameSender && msg.senderName) {
-                senderNameHTML = `<span class="sender-title">${escapeHTML(msg.senderName)}</span>`;
-            }
-
-            const reactions = msg.reactions && typeof msg.reactions === "object" ? msg.reactions : {};
+            const rawReactions = msg.reactions && typeof msg.reactions === "object" ? msg.reactions : {};
+            const reactionsByUser = {};
+            Object.entries(rawReactions).forEach(([key, value]) => {
+                if (typeof value === "string" && reactionOptions.includes(value)) {
+                    reactionsByUser[key] = value;
+                } else if (Array.isArray(value) && reactionOptions.includes(key)) {
+                    value.forEach((uid) => { reactionsByUser[uid] = key; });
+                }
+            });
             const reactionHTML = reactionOptions.map((emoji) => {
-                const usersForReaction = Array.isArray(reactions[emoji]) ? reactions[emoji] : [];
-                if (!usersForReaction.length) return "";
-                return `<button type="button" class="${usersForReaction.includes(currentUserId) ? "active" : ""}" data-message-id="${escapeHTML(messageId)}" data-reaction="${emoji}" aria-label="React ${emoji}, ${usersForReaction.length} reactions">${emoji} ${usersForReaction.length}</button>`;
+                const count = Object.values(reactionsByUser).filter((value) => value === emoji).length;
+                if (!count) return "";
+                return `<button type="button" class="${reactionsByUser[currentUserId] === emoji ? "active" : ""}" data-message-id="${escapeHTML(messageId)}" data-reaction="${emoji}" aria-label="React ${emoji}, ${count} reactions">${emoji} ${count}</button>`;
             }).join("");
-            const pickerHTML = `<details class="reaction-picker"><summary aria-label="Add reaction">＋</summary><div>${reactionOptions.map((emoji) =>
-                `<button type="button" data-message-id="${escapeHTML(messageId)}" data-reaction="${emoji}" aria-label="React ${emoji}">${emoji}</button>`
-            ).join("")}</div></details>`;
-
-            bubble.innerHTML = `${senderNameHTML}
-                ${msg.text ? `<div>${escapeHTML(msg.text)}</div>` : ""}
-                ${msg.imageUrl ? `<img class="message-photo" src="${escapeHTML(msg.imageUrl)}" alt="Shared photo" loading="lazy">` : ""}
-                ${msg.audioUrl ? `<audio class="message-audio" controls preload="none" src="${escapeHTML(msg.audioUrl)}">Your browser does not support audio playback.</audio>` : ""}
-                ${reactionHTML ? `<div class="message-reactions">${reactionHTML}</div>` : ""}
-                ${pickerHTML}
-                <span class="msg-time">${timeStr}</span>`;
+            const messageText = msg.text ?? msg.message ?? msg.content ?? "";
+            if (msg.replyTo && typeof msg.replyTo === "object") {
+                bubble.classList.add("has-reply");
+                const quote = document.createElement("div");
+                quote.className = "message-reply-quote";
+                const quoteSender = document.createElement("strong");
+                quoteSender.textContent = msg.replyTo.senderName || "Reply";
+                const quoteText = document.createElement("span");
+                quoteText.textContent = msg.replyTo.text || "Message";
+                quote.append(quoteSender, quoteText);
+                bubble.appendChild(quote);
+            }
+            if (!isSent && !sameSender && msg.senderName) {
+                const senderTitle = document.createElement("span");
+                senderTitle.className = "sender-title";
+                senderTitle.textContent = String(msg.senderName);
+                bubble.appendChild(senderTitle);
+            }
+            if (messageText !== "") {
+                const textElement = document.createElement("div");
+                textElement.className = "message-text";
+                textElement.textContent = String(messageText);
+                bubble.appendChild(textElement);
+            }
+            if (msg.imageUrl) {
+                const image = document.createElement("img");
+                image.className = "message-photo";
+                image.src = msg.imageUrl;
+                image.alt = "Shared photo";
+                image.loading = "lazy";
+                bubble.appendChild(image);
+            }
+            if (msg.audioUrl) {
+                const audio = document.createElement("audio");
+                audio.className = "message-audio";
+                audio.controls = true;
+                audio.preload = "none";
+                audio.src = msg.audioUrl;
+                audio.appendChild(document.createTextNode("Your browser does not support audio playback."));
+                bubble.appendChild(audio);
+            }
+            if (reactionHTML) {
+                const reactionsElement = document.createElement("div");
+                reactionsElement.className = "message-reactions";
+                reactionsElement.innerHTML = reactionHTML;
+                bubble.appendChild(reactionsElement);
+            }
+            const timeElement = document.createElement("span");
+            timeElement.className = "msg-time";
+            timeElement.textContent = timeStr;
+            bubble.appendChild(timeElement);
 
             return bubble;
         }
+
+        function showMessageActions(bubble, x, y) {
+            const messageId = bubble.dataset.messageId;
+            if (!messageId) return;
+
+            activeActionMessage = { messageId, bubble };
+            const existingReaction = bubble.querySelector(".message-reactions .active")?.dataset.reaction;
+            messageActionBar.innerHTML = `
+                <button type="button" class="reply-message-btn" data-message-action="reply">Reply</button>
+                ${reactionOptions.map((emoji) => `<button type="button" class="${existingReaction === emoji ? "active" : ""}" data-message-id="${escapeHTML(messageId)}" data-reaction="${emoji}" aria-label="React with ${emoji}">${emoji}</button>`).join("")}
+            `;
+            messageActionBar.hidden = false;
+            const rect = bubble.getBoundingClientRect();
+            const barRect = messageActionBar.getBoundingClientRect();
+            const left = Math.max(8, Math.min(x - barRect.width / 2, window.innerWidth - barRect.width - 8));
+            const top = rect.top >= barRect.height + 16
+                ? rect.top - barRect.height - 8
+                : Math.min(rect.bottom + 8, window.innerHeight - barRect.height - 8);
+            messageActionBar.style.left = `${left}px`;
+            messageActionBar.style.top = `${Math.max(8, top)}px`;
+            messageActionBar.dataset.messageId = messageId;
+            messageActionBar.dataset.senderId = bubble.dataset.senderId;
+            messageActionBar.dataset.text = bubble.querySelector(".message-text")?.textContent || "";
+            messageActionBar.dataset.senderName = bubble.dataset.senderName;
+        }
+
+        function hideMessageActions() {
+            messageActionBar.hidden = true;
+            activeActionMessage = null;
+        }
+
+        function setReplyTarget(messageId, senderId, senderName, text) {
+            replyingTo = { messageId, senderId, senderName, text };
+            replyPreviewSender.textContent = senderName;
+            replyPreviewText.textContent = text || "Message";
+            replyPreview.classList.add("visible");
+            messageInput.focus();
+        }
+
+        cancelReplyBtn.addEventListener("click", () => {
+            replyingTo = null;
+            replyPreview.classList.remove("visible");
+        });
+
+        messageActionBar.addEventListener("click", (event) => {
+            const replyButton = event.target.closest("[data-message-action='reply']");
+            if (!replyButton || !activeActionMessage) return;
+            const bubble = activeActionMessage.bubble;
+            const senderId = messageActionBar.dataset.senderId;
+            const senderName = messageActionBar.dataset.senderName;
+            const text = messageActionBar.dataset.text
+                || (bubble.querySelector(".message-photo") ? "Photo" : "")
+                || (bubble.querySelector(".message-audio") ? "Voice message" : "")
+                || "Message";
+            setReplyTarget(messageActionBar.dataset.messageId, senderId, senderName, text);
+            hideMessageActions();
+        });
+
+        document.addEventListener("click", (event) => {
+            if (!messageActionBar.contains(event.target) && !event.target.closest(".message-bubble")) {
+                hideMessageActions();
+            }
+        });
 
         async function sendMediaMessage(file, mediaType) {
             if (!currentUserId || isPeerDeleted) {
@@ -1239,24 +1511,53 @@
             }
         });
 
-        chatMessages.addEventListener("click", async (event) => {
-            const reactionButton = event.target.closest("[data-message-id][data-reaction]");
-            if (!reactionButton || !currentUserId) return;
+        async function toggleMessageReaction(messageId, reaction) {
+            if (!currentUserId || !messageId || !reactionOptions.includes(reaction)) return;
             try {
-                const messageRef = doc(db, "chats", chatId, "messages", reactionButton.dataset.messageId);
-                const reaction = reactionButton.dataset.reaction;
-                const messageSnap = await getDoc(messageRef);
-                if (!messageSnap.exists()) return;
-                const usersForReaction = messageSnap.data().reactions?.[reaction] || [];
-                await updateDoc(messageRef, {
-                    [`reactions.${reaction}`]: usersForReaction.includes(currentUserId)
-                        ? arrayRemove(currentUserId)
-                        : arrayUnion(currentUserId)
+                const messageRef = doc(db, "chats", chatId, "messages", messageId);
+                await runTransaction(db, async (transaction) => {
+                    const messageSnap = await transaction.get(messageRef);
+                    if (!messageSnap.exists()) return;
+                    const rawReactions = messageSnap.data().reactions || {};
+                    const reactionsByUser = {};
+                    Object.entries(rawReactions).forEach(([key, value]) => {
+                        if (typeof value === "string" && reactionOptions.includes(value)) {
+                            reactionsByUser[key] = value;
+                        } else if (Array.isArray(value) && reactionOptions.includes(key)) {
+                            value.forEach((uid) => { reactionsByUser[uid] = key; });
+                        }
+                    });
+                    if (reactionsByUser[currentUserId] === reaction) {
+                        delete reactionsByUser[currentUserId];
+                    } else {
+                        reactionsByUser[currentUserId] = reaction;
+                    }
+                    transaction.update(messageRef, { reactions: reactionsByUser });
                 });
             } catch (error) {
                 console.error("Could not update message reaction:", error);
                 alert(`Could not update reaction: ${error.message}`);
             }
+        }
+
+        chatMessages.addEventListener("click", (event) => {
+            if (Date.now() < longPressClickUntil && event.target.closest(".message-bubble")) {
+                longPressClickUntil = 0;
+                return;
+            }
+            const reactionButton = event.target.closest("[data-message-id][data-reaction]");
+            if (reactionButton) {
+                toggleMessageReaction(reactionButton.dataset.messageId, reactionButton.dataset.reaction);
+                return;
+            }
+            if (event.target.closest(".message-bubble")) hideMessageActions();
+        });
+
+        messageActionBar.addEventListener("click", (event) => {
+            const reactionButton = event.target.closest("[data-message-id][data-reaction]");
+            if (!reactionButton) return;
+            toggleMessageReaction(reactionButton.dataset.messageId, reactionButton.dataset.reaction);
+            hideMessageActions();
         });
 
         chatForm.addEventListener('submit', async (e) => {
@@ -1283,12 +1584,18 @@
                     timestamp: serverTimestamp()
                 };
 
+                if (replyingTo) {
+                    payload.replyTo = { ...replyingTo };
+                }
+
                 if (currentSenderProfile) {
                     payload.senderName = currentSenderProfile.senderName;
                     payload.senderPhoto = currentSenderProfile.senderPhoto;
                 }
 
                 await addDoc(collection(db, "chats", chatId, "messages"), payload);
+                replyingTo = null;
+                replyPreview.classList.remove("visible");
 
                 await setDoc(doc(db, "chats", chatId), {
                     members: [currentUserId, peerUid],

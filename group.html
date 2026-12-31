@@ -137,6 +137,58 @@
             animation: fadeIn 0.2s ease;
         }
 
+        .message-text {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .message-reply-quote {
+            margin-bottom: 6px;
+            padding: 5px 8px;
+            border-left: 2px solid currentColor;
+            border-radius: 4px;
+            background: rgba(0, 0, 0, .12);
+            opacity: .8;
+            font-size: .78rem;
+        }
+
+        .message-reply-quote strong,
+        .message-reply-quote span {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .message-reply-quote strong {
+            margin-bottom: 2px;
+            font-size: .72rem;
+        }
+
+        .message-reactions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 5px;
+        }
+
+        .message-reactions button {
+            min-width: 27px;
+            min-height: 23px;
+            padding: 1px 6px;
+            border: 1px solid rgba(255,255,255,.12);
+            border-radius: 14px;
+            background: rgba(0,0,0,.16);
+            color: inherit;
+            font: inherit;
+            font-size: .72rem;
+        }
+
+        .message-reactions button.active {
+            border-color: var(--green);
+            background: rgba(92,255,114,.2);
+        }
+
         @keyframes fadeIn {
             from { opacity: 0; transform: translateY(5px); }
             to { opacity: 1; transform: translateY(0); }
@@ -183,6 +235,53 @@
             background: #151515;
             border-top: 1px solid rgba(255, 255, 255, 0.08);
             padding-bottom: calc(12px + env(safe-area-inset-bottom));
+        }
+
+        .reply-preview {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin: 0 4px 8px;
+            padding: 7px 10px;
+            border-left: 2px solid var(--green);
+            border-radius: 5px;
+            background: #191919;
+        }
+
+        .reply-preview.visible {
+            display: flex;
+        }
+
+        .reply-preview-copy {
+            min-width: 0;
+            color: #aaa;
+            font-size: .76rem;
+        }
+
+        .reply-preview-copy strong,
+        .reply-preview-copy span {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .reply-preview-copy strong {
+            margin-bottom: 2px;
+            color: var(--green);
+        }
+
+        .reply-preview button {
+            flex: 0 0 28px;
+            width: 28px;
+            height: 28px;
+            border: 0;
+            border-radius: 50%;
+            background: transparent;
+            color: #aaa;
+            font-size: 1rem;
+            cursor: pointer;
         }
 
         .chat-input-form {
@@ -266,6 +365,26 @@
             color: #ff4d4d;
         }
 
+        .context-reactions {
+            display: flex;
+            gap: 2px;
+            padding: 2px 6px 6px;
+            border-bottom: 1px solid rgba(255,255,255,.08);
+        }
+
+        .context-menu .context-reactions button {
+            justify-content: center;
+            width: 34px;
+            min-width: 34px;
+            padding: 6px 0;
+            border-radius: 18px;
+            font-size: 1rem;
+        }
+
+        .context-menu .context-reactions button.active {
+            background: rgba(92,255,114,.18);
+        }
+
         /* Mobile Viewport */
         @media (max-width: 768px) {
             html, body {
@@ -324,6 +443,13 @@
 
         <!-- Chat Input Form -->
         <div class="chat-input-wrapper">
+            <div class="reply-preview" id="replyPreview">
+                <div class="reply-preview-copy">
+                    <strong id="replyPreviewSender"></strong>
+                    <span id="replyPreviewText"></span>
+                </div>
+                <button type="button" id="cancelReplyBtn" aria-label="Cancel reply">×</button>
+            </div>
             <form class="chat-input-form" id="chatForm">
                 <input type="text" id="messageInput" placeholder="Write a message..." autocomplete="off" required>
                 <button type="submit" class="send-btn">
@@ -337,6 +463,8 @@
 
     <!-- Context Menu -->
     <div class="context-menu" id="contextMenu">
+        <div class="context-reactions" id="contextReactions"></div>
+        <button id="replyMsgBtn">Reply</button>
         <button id="copyMsgBtn">📋 Copy Text</button>
         <button id="deleteMsgBtn" class="delete-btn" style="display: none;">🗑️ Delete Message</button>
     </div>
@@ -347,7 +475,7 @@
         import { 
             getFirestore, collection, addDoc, query, orderBy, onSnapshot, 
             serverTimestamp, doc, getDoc, getDocs, updateDoc, deleteDoc, limit,
-            arrayRemove, arrayUnion 
+            arrayRemove, arrayUnion, runTransaction
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
         import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
@@ -380,11 +508,19 @@
         const contextMenu = document.getElementById('contextMenu');
         const copyMsgBtn = document.getElementById('copyMsgBtn');
         const deleteMsgBtn = document.getElementById('deleteMsgBtn');
+        const replyMsgBtn = document.getElementById('replyMsgBtn');
+        const contextReactions = document.getElementById('contextReactions');
+        const replyPreview = document.getElementById('replyPreview');
+        const replyPreviewSender = document.getElementById('replyPreviewSender');
+        const replyPreviewText = document.getElementById('replyPreviewText');
+        const cancelReplyBtn = document.getElementById('cancelReplyBtn');
 
         let currentUserId = null;
         let currentUserName = "Member";
         let selectedMsgData = null;
         let pressTimer = null;
+        let replyingTo = null;
+        const reactionOptions = ["👍", "❤️", "😂", "😮", "🔥"];
 
         backBtn.onclick = () => window.location.href = "user.html";
 
@@ -490,33 +626,62 @@
             const isSent = msg.senderId === currentUserId;
             
             bubble.className = `message-bubble ${isSent ? 'sent' : 'received'}`;
+            bubble.dataset.messageId = msgId;
 
             const timeStr = msg.timestamp ? new Date(msg.timestamp.toDate()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '...';
 
             bubble.innerHTML = `
                 ${!isSent ? `<span class="sender-name">${escapeHTML(msg.senderName || 'Member')}</span>` : ''}
-                ${escapeHTML(msg.text)}
+                ${msg.replyTo && typeof msg.replyTo === "object" ? `<div class="message-reply-quote"><strong>${escapeHTML(msg.replyTo.senderName || "Reply")}</strong><span>${escapeHTML(msg.replyTo.text || "Message")}</span></div>` : ''}
+                <div class="message-text">${escapeHTML(msg.text || "")}</div>
                 <span class="msg-time">${timeStr}</span>
             `;
+
+            const reactionsByUser = normalizeReactions(msg.reactions || {});
+            const reactionSummary = reactionOptions.map((emoji) => {
+                const count = Object.values(reactionsByUser).filter((value) => value === emoji).length;
+                return count
+                    ? `<button type="button" class="${reactionsByUser[currentUserId] === emoji ? "active" : ""}" data-message-id="${escapeHTML(msgId)}" data-reaction="${emoji}" aria-label="React ${emoji}, ${count} reactions">${emoji} ${count}</button>`
+                    : "";
+            }).join("");
+            if (reactionSummary) {
+                const reactionsElement = document.createElement("div");
+                reactionsElement.className = "message-reactions";
+                reactionsElement.innerHTML = reactionSummary;
+                bubble.appendChild(reactionsElement);
+            }
 
             // Menu Handlers
             const openMenu = (e) => {
                 e.preventDefault();
-                selectedMsgData = { id: msgId, text: msg.text, senderId: msg.senderId };
+                selectedMsgData = {
+                    id: msgId,
+                    text: msg.text || "",
+                    senderId: msg.senderId,
+                    senderName: msg.senderName || (isSent ? "You" : "Member")
+                };
                 deleteMsgBtn.style.display = (msg.senderId === currentUserId) ? "block" : "none";
+                const userReaction = reactionsByUser[currentUserId];
+                contextReactions.innerHTML = reactionOptions.map((emoji) =>
+                    `<button type="button" class="${userReaction === emoji ? "active" : ""}" data-reaction="${emoji}" aria-label="React with ${emoji}">${emoji}</button>`
+                ).join("");
                 
-                const x = e.clientX || (e.touches ? e.touches[0].clientX : 100);
-                const y = e.clientY || (e.touches ? e.touches[0].clientY : 100);
+                const touch = e.touches?.[0] || e.changedTouches?.[0];
+                const bubbleRect = bubble.getBoundingClientRect();
+                const x = e.clientX ?? touch?.clientX ?? bubbleRect.left + bubbleRect.width / 2;
+                const y = e.clientY ?? touch?.clientY ?? bubbleRect.top;
                 
-                contextMenu.style.left = `${Math.min(x, window.innerWidth - 160)}px`;
-                contextMenu.style.top = `${Math.min(y, window.innerHeight - 100)}px`;
                 contextMenu.style.display = "block";
+                const menuRect = contextMenu.getBoundingClientRect();
+                contextMenu.style.left = `${Math.max(8, Math.min(x - menuRect.width / 2, window.innerWidth - menuRect.width - 8))}px`;
+                contextMenu.style.top = `${Math.max(8, Math.min(y - menuRect.height - 8, window.innerHeight - menuRect.height - 8))}px`;
             };
 
             const cancelTimer = () => clearTimeout(pressTimer);
 
             bubble.addEventListener('contextmenu', openMenu);
             bubble.addEventListener('touchstart', (e) => {
+                if (e.target.closest("button")) return;
                 pressTimer = setTimeout(() => openMenu(e), 500);
             });
             bubble.addEventListener('touchend', cancelTimer);
@@ -526,10 +691,80 @@
             chatMessages.appendChild(bubble);
         }
 
-        document.addEventListener('click', () => contextMenu.style.display = "none");
+        function normalizeReactions(reactions) {
+            const reactionsByUser = {};
+            Object.entries(reactions).forEach(([key, value]) => {
+                if (typeof value === "string" && reactionOptions.includes(value)) {
+                    reactionsByUser[key] = value;
+                } else if (Array.isArray(value) && reactionOptions.includes(key)) {
+                    value.forEach((uid) => { reactionsByUser[uid] = key; });
+                }
+            });
+            return reactionsByUser;
+        }
+
+        async function toggleGroupReaction(messageId, reaction) {
+            if (!currentUserId || !reactionOptions.includes(reaction)) return;
+            try {
+                const messageRef = doc(db, "groups", groupId, "messages", messageId);
+                await runTransaction(db, async (transaction) => {
+                    const messageSnap = await transaction.get(messageRef);
+                    if (!messageSnap.exists()) return;
+                    const reactions = normalizeReactions(messageSnap.data().reactions || {});
+                    if (reactions[currentUserId] === reaction) {
+                        delete reactions[currentUserId];
+                    } else {
+                        reactions[currentUserId] = reaction;
+                    }
+                    transaction.update(messageRef, { reactions });
+                });
+            } catch (error) {
+                console.error("Could not update group message reaction:", error);
+                alert(`Could not update reaction: ${error.message}`);
+            }
+        }
+
+        chatMessages.addEventListener("click", (event) => {
+            const reactionButton = event.target.closest("[data-message-id][data-reaction]");
+            if (reactionButton) {
+                toggleGroupReaction(reactionButton.dataset.messageId, reactionButton.dataset.reaction);
+            }
+        });
+
+        contextMenu.addEventListener("click", (event) => {
+            const reactionButton = event.target.closest("[data-reaction]");
+            if (!reactionButton || !selectedMsgData) return;
+            toggleGroupReaction(selectedMsgData.id, reactionButton.dataset.reaction);
+            contextMenu.style.display = "none";
+        });
+
+        replyMsgBtn.onclick = () => {
+            if (!selectedMsgData) return;
+            replyingTo = {
+                messageId: selectedMsgData.id,
+                senderId: selectedMsgData.senderId,
+                senderName: selectedMsgData.senderName,
+                text: selectedMsgData.text || "Message"
+            };
+            replyPreviewSender.textContent = replyingTo.senderName;
+            replyPreviewText.textContent = replyingTo.text;
+            replyPreview.classList.add("visible");
+            contextMenu.style.display = "none";
+            messageInput.focus();
+        };
+
+        cancelReplyBtn.onclick = () => {
+            replyingTo = null;
+            replyPreview.classList.remove("visible");
+        };
+
+        document.addEventListener('click', (event) => {
+            if (!contextMenu.contains(event.target)) contextMenu.style.display = "none";
+        });
 
         copyMsgBtn.onclick = async () => {
             if (!selectedMsgData) return;
+            contextMenu.style.display = "none";
             try {
                 if (navigator.clipboard && window.isSecureContext) {
                     await navigator.clipboard.writeText(selectedMsgData.text);
@@ -548,6 +783,7 @@
 
         deleteMsgBtn.onclick = async () => {
             if (selectedMsgData && selectedMsgData.senderId === currentUserId) {
+                contextMenu.style.display = "none";
                 try {
                     await deleteDoc(doc(db, "groups", groupId, "messages", selectedMsgData.id));
                     
@@ -580,12 +816,16 @@
 
             try {
                 // Add message to subcollection
-                await addDoc(collection(db, "groups", groupId, "messages"), {
+                const messagePayload = {
                     senderId: currentUserId,
                     senderName: currentUserName,
                     text: text,
                     timestamp: serverTimestamp()
-                });
+                };
+                if (replyingTo) messagePayload.replyTo = { ...replyingTo };
+                await addDoc(collection(db, "groups", groupId, "messages"), messagePayload);
+                replyingTo = null;
+                replyPreview.classList.remove("visible");
 
                 // Get members to set unread for everyone except current user
                 const groupSnap = await getDoc(doc(db, "groups", groupId));

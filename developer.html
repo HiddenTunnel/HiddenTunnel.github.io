@@ -316,8 +316,11 @@
       try {
         const res = await fetch(`${API_URL}/posts/edit`, {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ postId, caption, author, requestingUid: currentUser.uid })
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${await currentUser.getIdToken()}`
+          },
+          body: JSON.stringify({ postId, caption, author })
         });
         const result = await res.json();
         if (result.success) { alert("Post updated!"); loadAllPosts(); }
@@ -330,8 +333,11 @@
       try {
         const res = await fetch(`${API_URL}/posts`, {
           method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ postId, requestingUid: currentUser.uid })
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${await currentUser.getIdToken()}`
+          },
+          body: JSON.stringify({ postId })
         });
         if (res.ok) { document.getElementById(`post-${postId}`)?.remove(); }
         else alert("Failed to delete post.");
