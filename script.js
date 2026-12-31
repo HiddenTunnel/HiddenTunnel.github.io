@@ -284,7 +284,10 @@ feed?.addEventListener("click", async (e) => {
     fetch(`${API_URL}/download`, {
       method: "POST", keepalive: true,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ postId })
+      body: JSON.stringify({
+  postId,
+  requestingUid: currentFirebaseUser.uid
+})
     }).catch(console.error);
   } else if (el.classList.contains("tweet-repost")) {
     if (!currentFirebaseUser) return;
