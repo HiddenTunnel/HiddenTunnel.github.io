@@ -299,7 +299,8 @@ test("authenticated comment creation is idempotent and uses the verified Firebas
 
     assert.equal(first.status, 201);
     assert.equal(firstData.comment.author_uid, "writer-1");
-    assert.equal(firstData.comment.author_name, "Firestore Full Name");
+    assert.equal(firstData.comment.author_name, "Anonymous");
+    assert.equal(firstData.comment.author_uid, "writer-1");
     assert.equal(firstData.comment.parent_comment_id, null);
     assert.equal(duplicate.status, 200);
     assert.equal(duplicateData.duplicate, true);

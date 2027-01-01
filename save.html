@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="sidebar.css">
   <style>
-    .saved-page-content { padding:24px; }
+    .saved-page .saved-page-content { width:calc(100% - var(--sidebar-width)); margin-left:var(--sidebar-width); padding:24px; box-sizing:border-box; }
     .saved-page-inner { width:min(920px,100%); margin:0 auto; }
     .saved-page-header { margin:0 0 22px; }
     .saved-page-header h1 { font-size:clamp(1.7rem,4vw,2.4rem); font-weight:900; }
@@ -54,7 +54,7 @@
     .saved-page-content .comment-status.error { color:#ff7777; }
     .saved-page-content .comment-load-more { margin-top:8px; color:var(--green); }
     @media(max-width:640px) {
-      .saved-page-content { padding:16px 12px 80px; }
+      .saved-page .saved-page-content { width:100%; margin-left:0; padding:16px 12px 80px; }
       .saved-post { padding:14px; gap:10px; }
     }
   </style>
@@ -81,10 +81,10 @@
   </aside>
   <main class="sidebar-page-content saved-page-content">
     <div class="saved-page-inner">
-      <header class="saved-page-header">
+      <div class="saved-page-header">
         <h1>Saved Posts</h1>
         <p>Your private collection. Only you can see which posts you saved.</p>
-      </header>
+      </div>
       <p class="saved-status" id="savedStatus" role="status">Loading your saved posts…</p>
       <section class="saved-list" id="savedPosts" aria-live="polite"></section>
     </div>
