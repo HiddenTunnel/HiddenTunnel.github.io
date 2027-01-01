@@ -82,12 +82,29 @@ function request(path, method = "GET", body, headers = {}) {
 const envFor = (COMMENTS_DB) => ({
   COMMENTS_DB,
   FIREBASE_PROJECT_ID: "urbannoir-13ce8",
+  DEVELOPER_UID: "developer-1",
   POSTS_KV: {
     async get() {
       return JSON.stringify([{ id: "post-1", publisher_uid: "owner-1", caption: "Test post" }]);
     },
     async put() {}
   }
+});
+
+test("CORS preflight allows authenticated requests and the existing post edit method", async () => {
+  const response = await worker.fetch(new Request("https://api.example/posts/post-1/comments", {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://hiddentunnel.example",
+      "Access-Control-Request-Method": "PUT",
+      "Access-Control-Request-Headers": "authorization,content-type"
+    }
+  }), envFor(createDb()));
+
+  assert.equal(response.status, 204);
+  assert.match(response.headers.get("Access-Control-Allow-Methods"), /\bPUT\b/);
+  assert.match(response.headers.get("Access-Control-Allow-Headers"), /Authorization/i);
+  assert.match(response.headers.get("Access-Control-Allow-Headers"), /Content-Type/i);
 });
 
 test("comment listing is public, paginated, and returns a database-derived count", async () => {
@@ -109,8 +126,75 @@ test("comment listing is public, paginated, and returns a database-derived count
   assert.equal(response.status, 200);
   assert.equal(data.comment_count, 1);
   assert.equal(data.comments[0].text, "A comment");
-  assert.equal(data.comments[0].author_uid, "writer-1");
+  assert.equal(data.comments[0].author_name, "Anonymous");
+  assert.equal(data.comments[0].author_uid, null);
   assert.equal(db.calls.length, 2);
+});
+
+test("authenticated developer comment reads can access commenter identity", async () => {
+  const { token, publicJwk } = await createFirebaseToken("developer-1");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ keys: [publicJwk] }), {
+    headers: { "Content-Type": "application/json" }
+  });
+  const db = createDb({
+    comments: [{
+      id: "comment-1",
+      post_id: "post-1",
+      author_uid: "writer-1",
+      author_name: "Writer",
+      body: "A comment",
+      created_at: 1700000000000,
+      updated_at: 1700000000000
+    }],
+    count: 1
+  });
+
+  try {
+    const response = await worker.fetch(request("/posts/post-1/comments", "GET", undefined, {
+      Authorization: `Bearer ${token}`
+    }), envFor(db));
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(data.comments[0].author_name, "Writer");
+    assert.equal(data.comments[0].author_uid, "writer-1");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("authenticated non-developer comment reads keep other commenters anonymous", async () => {
+  const { token, publicJwk } = await createFirebaseToken("reader-1");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ keys: [publicJwk] }), {
+    headers: { "Content-Type": "application/json" }
+  });
+  const db = createDb({
+    comments: [{
+      id: "comment-1",
+      post_id: "post-1",
+      author_uid: "writer-1",
+      author_name: "Writer",
+      body: "A comment",
+      created_at: 1700000000000,
+      updated_at: 1700000000000
+    }],
+    count: 1
+  });
+
+  try {
+    const response = await worker.fetch(request("/posts/post-1/comments", "GET", undefined, {
+      Authorization: `Bearer ${token}`
+    }), envFor(db));
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(data.comments[0].author_name, "Anonymous");
+    assert.equal(data.comments[0].author_uid, null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("comment creation without a verified Firebase token is rejected before database writes", async () => {
@@ -188,9 +272,10 @@ test("authenticated comment creation is idempotent and uses the verified Firebas
                 author_uid: values[2],
                 author_name: values[3],
                 body: values[4],
-                request_id: values[5],
-                created_at: values[6],
-                updated_at: values[7]
+                parent_comment_id: values[5],
+                request_id: values[6],
+                created_at: values[7],
+                updated_at: values[8]
               });
               return { success: true };
             }
@@ -215,10 +300,122 @@ test("authenticated comment creation is idempotent and uses the verified Firebas
     assert.equal(first.status, 201);
     assert.equal(firstData.comment.author_uid, "writer-1");
     assert.equal(firstData.comment.author_name, "Firestore Full Name");
+    assert.equal(firstData.comment.parent_comment_id, null);
     assert.equal(duplicate.status, 200);
     assert.equal(duplicateData.duplicate, true);
     assert.equal(rows.length, 1);
     assert.equal(duplicateData.comment_count, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("a reply cannot target another reply", async () => {
+  const { token, publicJwk } = await createFirebaseToken("writer-1");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ keys: [publicJwk] }), {
+    headers: { "Content-Type": "application/json" }
+  });
+  const db = {
+    prepare(sql) {
+      return {
+        bind() {
+          return {
+            async first() {
+              if (sql.includes("parent_comment_id FROM post_comments")) {
+                return { id: "reply-1", post_id: "post-1", parent_comment_id: "root-1" };
+              }
+              throw new Error("Nested replies must be rejected before other database queries.");
+            },
+            async run() {
+              throw new Error("Nested replies must not be inserted.");
+            }
+          };
+        }
+      };
+    }
+  };
+
+  try {
+    const response = await worker.fetch(
+      request("/posts/post-1/comments", "POST", {
+        text: "Nested reply",
+        requestId: "nested-reply-1234",
+        parentCommentId: "reply-1"
+      }, { Authorization: `Bearer ${token}` }),
+      envFor(db)
+    );
+    const data = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.match(data.error, /top-level comments/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("authenticated replies are stored under the requested top-level comment", async () => {
+  const { token, publicJwk } = await createFirebaseToken("writer-2");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    if (String(input).includes("securetoken@system.gserviceaccount.com")) {
+      return new Response(JSON.stringify({ keys: [publicJwk] }), {
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+    return new Response(JSON.stringify({
+      fields: { fullName: { stringValue: "Reply Author" } }
+    }), { headers: { "Content-Type": "application/json" } });
+  };
+  let inserted;
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            async first() {
+              if (sql.includes("parent_comment_id FROM post_comments")) {
+                return { id: "root-1", post_id: "post-1", parent_comment_id: null };
+              }
+              if (sql.includes("request_id = ?")) return null;
+              if (sql.includes("COUNT(*) AS count")) return { count: inserted ? 1 : 0 };
+              if (sql.includes("WHERE id = ?")) return inserted;
+              return null;
+            },
+            async run() {
+              inserted = {
+                id: values[0],
+                post_id: values[1],
+                author_uid: values[2],
+                author_name: values[3],
+                body: values[4],
+                parent_comment_id: values[5],
+                request_id: values[6],
+                created_at: values[7],
+                updated_at: values[8]
+              };
+              return { success: true };
+            }
+          };
+        }
+      };
+    }
+  };
+
+  try {
+    const response = await worker.fetch(
+      request("/posts/post-1/comments", "POST", {
+        text: "A reply",
+        requestId: "reply-request-1234",
+        parentCommentId: "root-1"
+      }, { Authorization: `Bearer ${token}` }),
+      envFor(db)
+    );
+    const data = await response.json();
+
+    assert.equal(response.status, 201);
+    assert.equal(data.comment.parent_comment_id, "root-1");
+    assert.equal(inserted.parent_comment_id, "root-1");
   } finally {
     globalThis.fetch = originalFetch;
   }

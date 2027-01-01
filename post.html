@@ -34,22 +34,32 @@
     .status-msg { margin-top: 12px; padding: 10px; border-radius: 6px; display: none; text-align: center; font-size: .9rem; overflow-wrap: anywhere; }
     .status-msg.error { background: rgba(255,0,0,.2); color: #ff4d4d; }
     .status-msg.success { background: rgba(0,255,0,.2); color: #00ff66; }
-    .tweet-comments-toggle { margin-top:10px; padding:0; border:0; background:none; color:#aaa; font:inherit; font-size:.85rem; cursor:pointer; }
+    .tweet-comments-toggle { display:inline-flex; align-items:center; gap:6px; margin-top:10px; padding:3px 2px; border:0; background:none; color:#aaa; font:inherit; font-size:.85rem; cursor:pointer; transition:color .18s ease; }
     .tweet-comments-toggle:hover { color:var(--green); }
+    .comment-action-icon { width:18px; height:18px; fill:transparent; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+    .tweet-comments-toggle:focus-visible,.post-comment-actions button:focus-visible { outline:2px solid var(--green); outline-offset:3px; }
     .tweet-comments { margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,.08); }
+    .tweet-comments [hidden] { display:none !important; }
     .comment-list { display:flex; flex-direction:column; gap:10px; }
     .post-comment { padding:9px 10px; border-radius:10px; background:rgba(255,255,255,.035); }
-    .post-comment-header { display:flex; justify-content:space-between; gap:10px; color:#aaa; font-size:.76rem; }
-    .post-comment-header strong { color:#eee; }
+    .post-comment-header { display:flex; align-items:center; justify-content:space-between; gap:10px; color:#aaa; font-size:.76rem; }
+    .post-comment-author { display:flex; align-items:center; gap:8px; min-width:0; }
+    .post-comment-avatar { width:26px; height:26px; flex:0 0 26px; padding:4px; border:1px solid rgba(63,169,169,.35); border-radius:50%; background:rgba(63,169,169,.08); object-fit:cover; }
+    .post-comment-header strong,.post-comment-author a { color:#eee; font-weight:700; text-decoration:none; overflow-wrap:anywhere; }
+    .post-comment-author a:hover { color:var(--green); text-decoration:underline; }
     .post-comment-header time { flex:0 0 auto; color:#777; }
     .post-comment-body { margin:5px 0; color:#ddd; font-size:.88rem; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
     .post-comment-actions { display:flex; gap:12px; }
     .post-comment-actions button,.comment-edit-form button,.comment-load-more { padding:0; border:0; background:none; color:#aaa; font:inherit; font-size:.76rem; cursor:pointer; }
     .post-comment-actions button:hover,.comment-edit-form button:hover,.comment-load-more:hover { color:var(--green); }
-    .comment-form,.comment-edit-form { display:flex; align-items:flex-end; gap:8px; margin-top:10px; }
-    .comment-form textarea,.comment-edit-form textarea { flex:1; min-width:0; resize:vertical; border:1px solid rgba(255,255,255,.12); border-radius:9px; padding:8px; background:#0b0b0b; color:#fff; font:inherit; font-size:.85rem; }
-    .comment-form button,.comment-edit-form button[type="submit"] { padding:7px 13px; border:0; border-radius:18px; background:var(--green); color:#000; font:inherit; font-size:.8rem; font-weight:700; cursor:pointer; }
-    .comment-form button:disabled,.comment-edit-form button:disabled { opacity:.55; cursor:wait; }
+    .comment-edit-form button[data-comment-action="cancel-edit"],.comment-reply-form button[data-comment-action="cancel-reply"] { padding:7px 12px; border:1px solid rgba(255,255,255,.16); border-radius:18px; color:#d5d9dc; background:rgba(255,255,255,.045); transition:background .18s ease,border-color .18s ease,color .18s ease; }
+    .comment-edit-form button[data-comment-action="cancel-edit"]:hover,.comment-reply-form button[data-comment-action="cancel-reply"]:hover { color:#fff; border-color:rgba(255,255,255,.34); background:rgba(255,255,255,.1); }
+    .post-comment-replies { display:flex; flex-direction:column; gap:8px; margin:8px 0 0 14px; padding-left:10px; border-left:1px solid rgba(255,255,255,.12); }
+    .comment-form,.comment-edit-form,.comment-reply-form { display:flex; align-items:flex-end; gap:8px; margin-top:10px; }
+    .comment-form textarea,.comment-edit-form textarea,.comment-reply-form textarea { flex:1; min-width:0; resize:vertical; border:1px solid rgba(255,255,255,.12); border-radius:9px; padding:8px; background:#0b0b0b; color:#fff; font:inherit; font-size:.85rem; }
+    .comment-form button[type="submit"],.comment-edit-form button[type="submit"],.comment-reply-form button[type="submit"] { padding:7px 13px; border:0; border-radius:18px; background:var(--green); color:#000; font:inherit; font-size:.8rem; font-weight:700; cursor:pointer; transition:filter .18s ease,transform .18s ease; }
+    .comment-form button[type="submit"]:hover,.comment-edit-form button[type="submit"]:hover,.comment-reply-form button[type="submit"]:hover { filter:brightness(1.12); transform:translateY(-1px); }
+    .comment-form button:disabled,.comment-edit-form button:disabled,.comment-reply-form button:disabled { opacity:.55; cursor:wait; }
     .comment-status { margin-top:7px; color:#888; font-size:.78rem; }
     .comment-status.error { color:#ff7777; }
     .comment-load-more { margin-top:8px; color:var(--green); }
@@ -89,6 +99,7 @@
     import { commentControlsHTML, installPostComments } from "./post-comments.js";
 
     const WORKER_URL = "https://urbannoir-api.mushfiquemonowarnamir2006.workers.dev/posts";
+    const DEVELOPER_UID = "0i7GjUrq23YjXcn7XcwIuw6o5Xi1";
 
     const app = initializeApp({
       apiKey: "AIzaSyARFZiBsFAtgKAtWtMnyka52PORQFolijI",
@@ -130,7 +141,7 @@
       }
     }
     loadTimeline();
-    installPostComments($("timeline"), API_URL, () => currentUser);
+    installPostComments($("timeline"), API_URL, () => currentUser, DEVELOPER_UID);
 
     function refresh() {
       const photo = $("photoInput").files[0];

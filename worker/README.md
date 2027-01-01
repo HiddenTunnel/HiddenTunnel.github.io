@@ -11,8 +11,9 @@ testing it against the Cloudflare account's current bindings.
 - Set `FIREBASE_PROJECT_ID` to `urbannoir-13ce8`.
 - Set `DEVELOPER_UID` to the authorized developer's Firebase UID.
 - Keep existing Telegram secrets and channel configuration unchanged.
-- Apply `migrations/0001_post_comments.sql` to the D1 database before deploying
-  the Worker source.
+- Apply `migrations/0001_post_comments.sql` and then
+  `migrations/0002_comment_replies.sql` to the D1 database before deploying the
+  Worker source. The second migration adds one-level comment replies.
 
 The Worker source in `index.js` is based on the source pasted for this task.
 The deployment configuration and live resource identifiers were not supplied;
@@ -24,8 +25,10 @@ Cloudflare bindings have been confirmed.
 - `GET /posts/:postId/comments?limit=20&cursor=...` lists comments and returns
   `comments` and `comment_count`.
 - `POST /posts/:postId/comments` creates a comment. JSON body: `{ "text":
-  "...", "requestId": "client-generated-unique-value" }`. Requires a Firebase
-  ID token in `Authorization: Bearer ...`.
+  "...", "requestId": "client-generated-unique-value",
+  "parentCommentId": "optional-top-level-comment-id" }`. Omit or set
+  `parentCommentId` to `null` for a top-level comment. Requires a Firebase ID
+  token in `Authorization: Bearer ...`.
 - `PATCH /posts/:postId/comments/:commentId` edits the comment body. JSON body:
   `{ "text": "..." }`. Requires the comment author's Firebase ID token.
 - `DELETE /posts/:postId/comments/:commentId` deletes a comment. Requires the

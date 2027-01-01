@@ -1,9 +1,10 @@
 let firebaseJwks = null;
 let firebaseJwksExpiresAt = 0;
+const commentSelect = "SELECT id, post_id, author_uid, author_name, body, parent_comment_id, request_id, created_at, updated_at FROM post_comments";
 
 const responseHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Authorization, Content-Type",
   "Access-Control-Max-Age": "86400"
 };
@@ -114,6 +115,7 @@ async function verifyFirebaseToken(request, env) {
 
   return {
     uid: claims.sub,
+    email: typeof claims.email === "string" ? claims.email : "",
     name: typeof claims.name === "string" && claims.name.trim()
       ? claims.name.trim().slice(0, 80)
       : "A member",
@@ -141,13 +143,22 @@ async function getProfileName(user, env) {
   return user.name;
 }
 
-function commentRow(row) {
+function isDeveloperUser(user, env) {
+  return Boolean(user && (
+    (env.DEVELOPER_UID && env.DEVELOPER_UID === user.uid) ||
+    user.email.toLowerCase() === "mushfiquemonowarnamir2006@gmail.com"
+  ));
+}
+
+function commentRow(row, viewer, developer = false) {
+  const canSeeUid = developer || viewer?.uid === row.author_uid;
   return {
     id: row.id,
     post_id: row.post_id,
-    author_uid: row.author_uid,
-    author_name: row.author_name,
+    author_uid: canSeeUid ? row.author_uid : null,
+    author_name: developer ? row.author_name : "Anonymous",
     text: row.body,
+    parent_comment_id: row.parent_comment_id || null,
     created_at: row.created_at,
     updated_at: row.updated_at
   };
@@ -196,6 +207,17 @@ async function handleCommentRoute(request, env, url, pathname) {
   if (!post) return errorResponse("Post not found.", 404);
 
   if (request.method === "GET" && !commentId) {
+    let viewer = null;
+    if (request.headers.has("Authorization")) {
+      try {
+        viewer = await verifyFirebaseToken(request, env);
+      } catch (error) {
+        console.error("Firebase token verification failed for comment read:", error);
+        return errorResponse("Authentication verification is unavailable.", 503);
+      }
+      if (!viewer) return errorResponse("Invalid Firebase ID token.", 401);
+    }
+    const developer = isDeveloperUser(viewer, env);
     const requestedLimit = Number.parseInt(url.searchParams.get("limit") || "20", 10);
     const limit = Number.isFinite(requestedLimit) ? Math.min(50, Math.max(1, requestedLimit)) : 20;
     let cursor = null;
@@ -211,10 +233,10 @@ async function handleCommentRoute(request, env, url, pathname) {
 
     const query = cursor
       ? env.COMMENTS_DB.prepare(
-          "SELECT id, post_id, author_uid, author_name, body, created_at, updated_at FROM post_comments WHERE post_id = ? AND (created_at < ? OR (created_at = ? AND id < ?)) ORDER BY created_at DESC, id DESC LIMIT ?"
+          `${commentSelect} WHERE post_id = ? AND (created_at < ? OR (created_at = ? AND id < ?)) ORDER BY created_at DESC, id DESC LIMIT ?`
         ).bind(postId, cursor.createdAt, cursor.createdAt, cursor.id, limit + 1)
       : env.COMMENTS_DB.prepare(
-          "SELECT id, post_id, author_uid, author_name, body, created_at, updated_at FROM post_comments WHERE post_id = ? ORDER BY created_at DESC, id DESC LIMIT ?"
+          `${commentSelect} WHERE post_id = ? ORDER BY created_at DESC, id DESC LIMIT ?`
         ).bind(postId, limit + 1);
     const result = await query.all();
     const hasMore = result.results.length > limit;
@@ -226,7 +248,7 @@ async function handleCommentRoute(request, env, url, pathname) {
       : null;
     return jsonResponse({
       success: true,
-      comments: rows.map(commentRow),
+      comments: rows.map((row) => commentRow(row, viewer, developer)),
       comment_count: await commentCount(env, postId),
       has_more: hasMore,
       next_cursor: nextCursor
@@ -251,22 +273,36 @@ async function handleCommentRoute(request, env, url, pathname) {
     }
     const text = typeof payload.text === "string" ? payload.text.trim() : "";
     const requestId = typeof payload.requestId === "string" ? payload.requestId : "";
+    const parentCommentId = payload.parentCommentId == null ? null : payload.parentCommentId;
     if (!text || [...text].length > 2000) {
       return errorResponse("Comments must be between 1 and 2000 characters.", 400);
+    }
+    if (parentCommentId !== null && (
+      typeof parentCommentId !== "string" || !parentCommentId || parentCommentId.length > 200
+    )) {
+      return errorResponse("Invalid parent comment ID.", 400);
     }
     if (!/^[a-zA-Z0-9_-]{8,128}$/.test(requestId)) {
       return errorResponse("A valid unique requestId is required.", 400);
     }
 
+    if (parentCommentId) {
+      const parent = await env.COMMENTS_DB.prepare(
+        "SELECT id, post_id, parent_comment_id FROM post_comments WHERE id = ? AND post_id = ?"
+      ).bind(parentCommentId, postId).first();
+      if (!parent) return errorResponse("Parent comment not found.", 404);
+      if (parent.parent_comment_id) return errorResponse("Replies can only be made to top-level comments.", 400);
+    }
+
     const prior = await env.COMMENTS_DB.prepare(
-      "SELECT id, post_id, author_uid, author_name, body, created_at, updated_at FROM post_comments WHERE author_uid = ? AND request_id = ?"
+      `${commentSelect} WHERE author_uid = ? AND request_id = ?`
     ).bind(user.uid, requestId).first();
     if (prior) {
       if (prior.post_id !== postId) return errorResponse("This requestId was already used for another post.", 409);
       return jsonResponse({
         success: true,
         duplicate: true,
-        comment: commentRow(prior),
+        comment: commentRow(prior, user, isDeveloperUser(user, env)),
         comment_count: await commentCount(env, postId)
       });
     }
@@ -283,28 +319,28 @@ async function handleCommentRoute(request, env, url, pathname) {
     const id = crypto.randomUUID();
     try {
       await env.COMMENTS_DB.prepare(
-        "INSERT INTO post_comments (id, post_id, author_uid, author_name, body, request_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-      ).bind(id, postId, user.uid, authorName, text, requestId, now, now).run();
+        "INSERT INTO post_comments (id, post_id, author_uid, author_name, body, parent_comment_id, request_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      ).bind(id, postId, user.uid, authorName, text, parentCommentId, requestId, now, now).run();
     } catch (error) {
       const duplicate = await env.COMMENTS_DB.prepare(
-        "SELECT id, post_id, author_uid, author_name, body, created_at, updated_at FROM post_comments WHERE author_uid = ? AND request_id = ?"
+        `${commentSelect} WHERE author_uid = ? AND request_id = ?`
       ).bind(user.uid, requestId).first();
       if (!duplicate) throw error;
       if (duplicate.post_id !== postId) return errorResponse("This requestId was already used for another post.", 409);
       return jsonResponse({
         success: true,
         duplicate: true,
-        comment: commentRow(duplicate),
+        comment: commentRow(duplicate, user, isDeveloperUser(user, env)),
         comment_count: await commentCount(env, postId)
       });
     }
 
     const created = await env.COMMENTS_DB.prepare(
-      "SELECT id, post_id, author_uid, author_name, body, created_at, updated_at FROM post_comments WHERE id = ?"
+      `${commentSelect} WHERE id = ?`
     ).bind(id).first();
     return jsonResponse({
       success: true,
-      comment: commentRow(created),
+      comment: commentRow(created, user, isDeveloperUser(user, env)),
       comment_count: await commentCount(env, postId)
     }, 201);
   }
@@ -314,7 +350,7 @@ async function handleCommentRoute(request, env, url, pathname) {
   }
 
   const existing = await env.COMMENTS_DB.prepare(
-    "SELECT id, post_id, author_uid, author_name, body, created_at, updated_at FROM post_comments WHERE id = ? AND post_id = ?"
+    `${commentSelect} WHERE id = ? AND post_id = ?`
   ).bind(commentId, postId).first();
   if (!existing) return errorResponse("Comment not found.", 404);
 
@@ -338,11 +374,11 @@ async function handleCommentRoute(request, env, url, pathname) {
       "UPDATE post_comments SET body = ?, updated_at = ? WHERE id = ? AND post_id = ? AND author_uid = ?"
     ).bind(text, now, commentId, postId, user.uid).run();
     const updated = await env.COMMENTS_DB.prepare(
-      "SELECT id, post_id, author_uid, author_name, body, created_at, updated_at FROM post_comments WHERE id = ?"
+      `${commentSelect} WHERE id = ?`
     ).bind(commentId).first();
     return jsonResponse({
       success: true,
-      comment: commentRow(updated),
+      comment: commentRow(updated, user, isDeveloperUser(user, env)),
       comment_count: await commentCount(env, postId)
     });
   }
@@ -350,9 +386,14 @@ async function handleCommentRoute(request, env, url, pathname) {
   if (!isAuthor && !isPostOwner && !isDeveloper && !user.isModerator) {
     return errorResponse("You are not allowed to delete this comment.", 403);
   }
-  await env.COMMENTS_DB.prepare(
-    "DELETE FROM post_comments WHERE id = ? AND post_id = ?"
-  ).bind(commentId, postId).run();
+  await env.COMMENTS_DB.batch([
+    env.COMMENTS_DB.prepare(
+      "UPDATE post_comments SET parent_comment_id = NULL WHERE post_id = ? AND parent_comment_id = ?"
+    ).bind(postId, commentId),
+    env.COMMENTS_DB.prepare(
+      "DELETE FROM post_comments WHERE id = ? AND post_id = ?"
+    ).bind(commentId, postId)
+  ]);
   return jsonResponse({
     success: true,
     comment_count: await commentCount(env, postId)

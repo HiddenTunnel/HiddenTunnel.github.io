@@ -95,7 +95,7 @@
       <a href="#radar">Radar</a><a href="#identity">Identity</a><a href="#reputation">Reputation</a>
     </nav>
     <div class="community-note" id="securityNote">
-      Privacy note: anonymous names are hidden in the interface, but production privacy requires Firestore rules for identity links and room membership. Reputation writes also need trusted server validation. Expired posts are hidden here; enable Firestore TTL on <code>expiresAt</code> for automatic server-side deletion.
+      Privacy note: anonymous names are hidden in the interface, and identity mappings are private. Reputation awards require trusted server validation and are not issued by this page. Expired posts are hidden here; enable Firestore TTL on <code>expiresAt</code> for automatic server-side deletion.
     </div>
     <p id="communityStatus" class="community-status" role="status">Connecting to your account…</p>
     <div class="community-grid">
@@ -181,7 +181,7 @@
 
         <section class="community-card" id="reputation">
           <h2>Tunnel Reputation</h2>
-          <p class="muted">Points come from helpful answers, room contributions, and quality posts—not likes.</p>
+          <p class="muted">Reputation reflects server-validated helpful answers, room contributions, and quality posts.</p>
           <div id="reputationTotal" class="empty-state">Loading reputation…</div>
           <p class="muted">Helpful answer: +5 · Room contribution: +2 (once per day) · Quality post: +3</p>
         </section>
@@ -231,19 +231,11 @@
     let stopRoomMessages = null;
     let stopQuestions = null;
     let expiryTimer = null;
+    const syncingRoomInvites = new Set();
 
     $("ephemeralToggle").addEventListener("change", () => {
       $("expiryChoice").disabled = !$("ephemeralToggle").checked;
     });
-
-    function awardPoints(uid, eventId, points, reason) {
-      const safeEventId = `${uid}_${eventId}`.replace(/[^A-Za-z0-9_-]/g, "_");
-      return setDoc(doc(db, "reputationEvents", safeEventId), {
-        uid, points, reason, createdAt: serverTimestamp()
-      }, { merge: false }).catch((error) => {
-        if (error.code !== "already-exists") throw error;
-      });
-    }
 
     function renderPost(post) {
       const identity = post.anonymous ? "Anonymous" : (post.displayName || "Community member");
@@ -314,7 +306,6 @@
           uid: activeUser.uid, itemId: postRef.id, itemType: "post", anonymous, createdAt: serverTimestamp()
         });
         await batch.commit();
-        await awardPoints(activeUser.uid, `quality_${postRef.id}`, 3, "Quality post");
         event.currentTarget.reset();
         $("anonymousToggle").checked = true;
         $("expiryChoice").disabled = true;
@@ -367,7 +358,7 @@
             <form class="answer-form community-form" data-question-id="${esc(item.id)}">
               <textarea maxlength="1800" placeholder="Write a helpful answer…" required></textarea>
               <label class="community-check"><input type="checkbox" class="anonymous-answer"><span>Answer anonymously</span></label>
-              <button class="community-button" type="submit">Answer (+2)</button>
+              <button class="community-button" type="submit">Answer</button>
             </form>
           </article>`;
         }).join("");
@@ -389,7 +380,7 @@
         target.innerHTML = snapshot.empty ? '<small>No answers yet.</small>' : snapshot.docs.map((answerDoc) => {
           const answer = answerDoc.data();
           const label = answer.anonymous ? "Anonymous" : (answer.displayName || "Community member");
-          return `<div class="community-item"><small>${esc(label)}${answer.helpful ? " · Helpful (+5)" : ""}</small>
+          return `<div class="community-item"><small>${esc(label)}${answer.helpful ? " · Helpful" : ""}</small>
             <p>${esc(answer.text)}</p>${activeUser && target.dataset.questionOwner === "true" && answer.helpful !== true
               ? `<button type="button" data-helpful-answer="${esc(answerDoc.id)}" data-question-id="${esc(questionId)}">Mark helpful</button>` : ""}
           </div>`;
@@ -446,7 +437,6 @@
           uid: activeUser.uid, itemId: answerRef.id, parentId: questionId, itemType: "answer", anonymous, createdAt: serverTimestamp()
         });
         await batch.commit();
-        await awardPoints(activeUser.uid, `answer_${answerRef.id}`, 2, "Community answer");
         form.reset();
       } catch (error) {
         console.error("Could not add answer:", error);
@@ -458,26 +448,15 @@
       const button = event.target.closest("[data-helpful-answer]");
       if (!button || !activeUser) return;
       try {
-        const questionSnap = await getDoc(doc(db, "communityQuestions", button.dataset.questionId));
-        const questionIdentity = await getDoc(doc(db, "communityIdentityLinks", `question_${button.dataset.questionId}`));
-        if (!questionSnap.exists() || !questionIdentity.exists() || questionIdentity.data().uid !== activeUser.uid) {
-          status("Only the person who asked this question can mark an answer helpful.");
-          return;
-        }
         const answerRef = doc(db, "communityQuestions", button.dataset.questionId, "answers", button.dataset.helpfulAnswer);
-        const answerIdentity = await getDoc(doc(db, "communityIdentityLinks", `answer_${button.dataset.helpfulAnswer}`));
-        if (!answerIdentity.exists()) throw new Error("Could not identify the answer privately.");
-        if (answerIdentity.data().uid === activeUser.uid) {
-          status("You can’t award reputation to your own answer.");
-          return;
-        }
-        const awardId = `helpful_${button.dataset.helpfulAnswer}`;
-        await runTransaction(db, async (transaction) => {
+        const markedHelpful = await runTransaction(db, async (transaction) => {
           const answerSnap = await transaction.get(answerRef);
-          if (!answerSnap.exists() || answerSnap.data().helpful) return;
+          if (!answerSnap.exists()) throw new Error("This answer no longer exists.");
+          if (answerSnap.data().helpful) return false;
           transaction.update(answerRef, { helpful: true });
+          return true;
         });
-        await awardPoints(answerIdentity.data().uid, awardId, 5, "Helpful answer");
+        status(markedHelpful ? "Answer marked helpful." : "This answer is already marked helpful.");
       } catch (error) {
         console.error("Could not mark answer helpful:", error);
         status(`Could not mark helpful: ${error.message}`);
@@ -485,16 +464,39 @@
     });
 
     function makeInviteCode() {
-      const bytes = crypto.getRandomValues(new Uint8Array(8));
-      return Array.from(bytes, (byte) => (byte % 36).toString(36)).join("").toUpperCase();
+      return Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) =>
+        byte.toString(16).padStart(2, "0")
+      ).join("").toUpperCase();
+    }
+    async function refreshLegacyRoomInvite(roomId, room) {
+      if (syncingRoomInvites.has(roomId)) return;
+      syncingRoomInvites.add(roomId);
+      try {
+        const inviteCode = makeInviteCode();
+        const batch = writeBatch(db);
+        batch.update(doc(db, "secretRooms", roomId), { inviteCode });
+        batch.set(doc(db, "secretRoomInvites", inviteCode), {
+          roomId, createdBy: room.createdBy, createdAt: serverTimestamp()
+        });
+        await batch.commit();
+      } catch (error) {
+        console.error("Could not refresh a private-room invite:", error);
+        status(`Could not refresh invite for ${room.name}: ${error.message}`);
+      } finally {
+        syncingRoomInvites.delete(roomId);
+      }
     }
     function listenMyRooms(uid) {
       if (stopRooms) stopRooms();
       stopRooms = onSnapshot(query(collection(db, "secretRooms"), where("memberUids", "array-contains", uid), limit(50)), (snapshot) => {
         $("roomsList").innerHTML = snapshot.empty ? '<p class="empty-state">You haven’t joined any rooms yet.</p>' : snapshot.docs.map((item) => {
           const room = item.data();
+          const canShareInvite = room.createdBy === uid && /^[A-F0-9]{24}$/.test(room.inviteCode || "");
+          if (room.createdBy === uid && !canShareInvite) refreshLegacyRoomInvite(item.id, room);
           return `<article class="community-item"><h3>${esc(room.name)}</h3><small>${esc(room.topic || "Community")} · private</small>
-            ${room.createdBy === uid ? `<p>Invite code: <strong>${esc(room.inviteCode)}</strong></p><button type="button" data-copy-invite="${esc(room.inviteCode)}">Copy invite</button>` : ""}
+            ${room.createdBy === uid ? canShareInvite
+              ? `<p>Invite code: <strong>${esc(room.inviteCode)}</strong></p><button type="button" data-copy-invite="${esc(room.inviteCode)}">Copy invite</button>`
+              : "<p>Refreshing secure invite code…</p>" : ""}
             <button type="button" data-open-room="${esc(item.id)}" data-room-name="${esc(room.name)}">Open room</button>
           </article>`;
         }).join("");
@@ -510,11 +512,17 @@
       try {
         const inviteCode = makeInviteCode();
         const roomName = $("roomName").value.trim();
-        const roomRef = await addDoc(collection(db, "secretRooms"), {
+        const roomRef = doc(collection(db, "secretRooms"));
+        const batch = writeBatch(db);
+        batch.set(roomRef, {
           name: roomName, topic: $("roomTopic").value,
           createdBy: activeUser.uid, memberUids: [activeUser.uid],
           inviteCode, createdAt: serverTimestamp()
         });
+        batch.set(doc(db, "secretRoomInvites", inviteCode), {
+          roomId: roomRef.id, createdBy: activeUser.uid, createdAt: serverTimestamp()
+        });
+        await batch.commit();
         event.currentTarget.reset();
         status(`Room created. Share invite code ${inviteCode} with people you trust.`);
         await openRoom(roomRef.id, roomName);
@@ -528,10 +536,24 @@
       event.preventDefault();
       if (!activeUser) return;
       try {
-        const matches = await getDocs(query(collection(db, "secretRooms"), where("inviteCode", "==", $("roomInvite").value.trim().toUpperCase()), limit(1)));
-        if (matches.empty) { status("That invite code isn’t valid."); return; }
-        const roomDoc = matches.docs[0];
-        await updateDoc(roomDoc.ref, { memberUids: arrayUnion(activeUser.uid) });
+        const inviteCode = $("roomInvite").value.trim().toUpperCase();
+        const inviteSnap = await getDoc(doc(db, "secretRoomInvites", inviteCode));
+        if (!inviteSnap.exists() || typeof inviteSnap.data().roomId !== "string") {
+          status("That invite code isn’t valid.");
+          return;
+        }
+        const joinedRooms = await getDocs(query(
+          collection(db, "secretRooms"),
+          where("memberUids", "array-contains", activeUser.uid)
+        ));
+        if (joinedRooms.docs.some((room) => room.id === inviteSnap.data().roomId)) {
+          status("You’re already a member of that room.");
+          return;
+        }
+        await updateDoc(doc(db, "secretRooms", inviteSnap.data().roomId), {
+          memberUids: arrayUnion(activeUser.uid),
+          inviteCodeUsed: inviteCode
+        });
         event.currentTarget.reset();
         status("You joined the room.");
       } catch (error) {
@@ -579,8 +601,6 @@
           createdAt: serverTimestamp()
         });
         $("roomMessage").value = "";
-        const day = new Date().toISOString().slice(0, 10);
-        await awardPoints(activeUser.uid, `room_${day}`, 2, "Daily room contribution");
       } catch (error) {
         console.error("Could not send room message:", error);
         status(`Message failed: ${error.message}`);
@@ -648,7 +668,6 @@
         if (total >= 30) earned.push("Community guide");
         profile.badges = earned;
         $("profileBadges").innerHTML = earned.map((badge) => `<span class="topic-chip">${esc(badge)}</span>`).join("");
-        await updateDoc(doc(db, "users", uid), { reputationPoints: total, badges: earned });
       } catch (error) {
         console.error("Could not load reputation:", error);
         $("reputationTotal").textContent = "Reputation unavailable.";

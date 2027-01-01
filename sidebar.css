@@ -108,6 +108,16 @@
   font-size: 25px;
 }
 
+.app-sidebar .rail-save-icon {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+}
+
 .app-sidebar .rail-dev-icon {
   width: 22px;
   flex: 0 0 22px;
@@ -223,10 +233,9 @@ html.nav-hidden body.home-feed-page header.mobile-top-bar {
 }
 
 .developer-page .dev-container {
-  width: 100%;
+  width: calc(100% - var(--sidebar-width) - 48px);
   max-width: 1240px;
-  margin-right: auto;
-  margin-left: auto;
+  margin: 0 24px 40px calc(var(--sidebar-width) + 24px);
   padding: 24px;
   box-sizing: border-box;
 }
@@ -242,9 +251,10 @@ html.nav-hidden body.home-feed-page header.mobile-top-bar {
     justify-content: center;
     padding: 0;
   }
-  .app-sidebar .rail-nav a span:not(.rail-community-icon):not(.rail-dev-icon),
+  .app-sidebar .rail-nav a span:not(.rail-community-icon):not(.rail-dev-icon):not(.rail-save-icon),
   .app-sidebar .rail-nav .rail-logout span,
-  .app-sidebar .rail-community-icon + span { display: none; }
+  .app-sidebar .rail-community-icon + span,
+  .app-sidebar .rail-save-icon + span { display: none; }
   .app-sidebar .rail-post-button {
     width: 48px;
     height: 48px;
@@ -296,5 +306,9 @@ html.nav-hidden body.home-feed-page header.mobile-top-bar {
   .friends-page .friends-container,
   .settings-page .settings-container { padding: 16px 12px 80px; }
   .community-page-shell .community-page { padding: 16px 12px 80px; }
-  .developer-page .dev-container { padding: 16px 12px 80px; }
+  .developer-page .dev-container {
+    width: 100%;
+    margin: 0;
+    padding: 16px 12px 80px;
+  }
 }
