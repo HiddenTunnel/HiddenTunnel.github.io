@@ -464,11 +464,6 @@
             currentUserId = user ? user.uid : fallbackId;
             await loadHeaderProfile(currentUserId);
             
-            // Request Notification Permission on load
-            if ("Notification" in window && Notification.permission === "default") {
-                Notification.requestPermission();
-            }
-
             listenToFriendRequests();
             listenToChatAlerts();
         });
@@ -502,8 +497,17 @@
 
         function listenToFriendRequests() {
             const q = query(collection(db, "friendRequests"), where("to", "==", currentUserId));
+            let receivedInitialSnapshot = false;
             
             onSnapshot(q, async (snapshot) => {
+                const newRequestIds = new Set(
+                    receivedInitialSnapshot
+                        ? snapshot.docChanges()
+                            .filter((change) => change.type === "added" && !change.doc.metadata.fromCache)
+                            .map((change) => change.doc.id)
+                        : []
+                );
+                receivedInitialSnapshot = true;
                 friendRequests = [];
                 for (let docSnap of snapshot.docs) {
                     const reqData = docSnap.data();
@@ -526,7 +530,7 @@
                     });
 
                     // Trigger alert for new incoming request if added recently
-                    if (!docSnap.metadata.fromCache) {
+                    if (newRequestIds.has(docSnap.id)) {
                         triggerPushAlert("New Connection Request", `${senderName} sent you a connection request.`);
                     }
                 }
@@ -538,8 +542,17 @@
 
         function listenToChatAlerts() {
             const q = query(collection(db, "chats"), where("members", "array-contains", currentUserId));
+            let receivedInitialSnapshot = false;
             
             onSnapshot(q, async (snapshot) => {
+                const changedChatIds = new Set(
+                    receivedInitialSnapshot
+                        ? snapshot.docChanges()
+                            .filter((change) => change.type !== "removed" && !change.doc.metadata.fromCache)
+                            .map((change) => change.doc.id)
+                        : []
+                );
+                receivedInitialSnapshot = true;
                 chatAlerts = [];
                 for (let docSnap of snapshot.docs) {
                     const data = docSnap.data();
@@ -569,7 +582,7 @@
                             unread: true
                         });
 
-                        if (!docSnap.metadata.fromCache) {
+                        if (changedChatIds.has(docSnap.id)) {
                             triggerPushAlert(`New Signal from ${senderName}`, lastMsg);
                         }
                     }

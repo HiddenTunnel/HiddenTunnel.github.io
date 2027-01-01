@@ -794,7 +794,7 @@
 
                     if (notificationsToggle) {
                         const notifSetting = localStorage.getItem('ug_notifications_enabled');
-                        notificationsToggle.checked = notifSetting !== 'false';
+                        notificationsToggle.checked = userDocData.pushEnabled !== false && notifSetting !== 'false';
                     }
                     if (stealthToggle) {
                         stealthToggle.checked = userDocData.stealthMode || false;
@@ -832,8 +832,24 @@
             }
         });
 
-        notificationsToggle?.addEventListener('change', () => {
-            localStorage.setItem('ug_notifications_enabled', notificationsToggle.checked);
+        notificationsToggle?.addEventListener('change', async () => {
+            const enabled = notificationsToggle.checked;
+            localStorage.setItem('ug_notifications_enabled', enabled);
+            try {
+                if (currentUser) {
+                    await updateDoc(doc(db, "users", currentUser.uid), { pushEnabled: enabled });
+                }
+                if (enabled && window.NativeAuth?.requestPushPermission) {
+                    window.NativeAuth.requestPushPermission();
+                } else if (enabled && "Notification" in window && Notification.permission === "default") {
+                    await Notification.requestPermission();
+                }
+            } catch (error) {
+                console.error("Could not update notification settings:", error);
+                notificationsToggle.checked = !enabled;
+                localStorage.setItem('ug_notifications_enabled', !enabled);
+                statusMessage.textContent = "Could not update notification settings. Please try again.";
+            }
         });
 
         stealthToggle?.addEventListener('change', async () => {

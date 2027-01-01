@@ -4,6 +4,8 @@ import {
     getAuth,
     GoogleAuthProvider,
     signInWithPopup,
+    signInWithRedirect,
+    signInWithCredential,
     signInWithEmailAndPassword,
     setPersistence,
     browserLocalPersistence,
@@ -12,14 +14,11 @@ import {
 
 import {
     getFirestore,
-    collection,
     doc,
     getDoc,
-    getDocs,
-    query,
-    where,
     updateDoc
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 
 
 const firebaseConfig = {
@@ -36,6 +35,8 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+const functions = getFunctions(app);
+const resolveUsernameLogin = httpsCallable(functions, "resolveUsernameLogin");
 
 const provider = new GoogleAuthProvider();
 
@@ -137,6 +138,27 @@ function resetGoogleButton() {
     btnText.textContent = "Continue with Google";
 }
 
+window.addEventListener("native-google-auth", async (event) => {
+    const { idToken, error } = event.detail || {};
+    if (error || !idToken) {
+        isProcessing = false;
+        resetGoogleButton();
+        alert(error || "Google sign-in did not return a valid credential.");
+        return;
+    }
+
+    try {
+        const credential = GoogleAuthProvider.credential(idToken);
+        const result = await signInWithCredential(auth, credential);
+        await checkAndRouteUser(result.user);
+    } catch (authError) {
+        console.error("Native Google sign-in failed:", authError);
+        isProcessing = false;
+        resetGoogleButton();
+        alert("Authentication failed: " + authError.message);
+    }
+});
+
 
 // -----------------------------------------
 // Existing Firebase session
@@ -201,29 +223,8 @@ idLoginForm.addEventListener("submit", async (e) => {
         );
 
 
-        const usersRef = collection(db, "users");
-        let matches = await getDocs(query(usersRef, where("usernameLower", "==", normalizedUsername)));
-
-        if (matches.empty) {
-            matches = await getDocs(query(usersRef, where("username", "==", username)));
-        }
-        let migratingLegacyUsername = false;
-        if (matches.empty) {
-            matches = await getDocs(query(usersRef, where("fullName", "==", username)));
-            migratingLegacyUsername = !matches.empty;
-        }
-        if (matches.empty) {
-            throw Object.assign(new Error("Username not found."), { code: "auth/user-not-found" });
-        }
-        if (matches.size > 1) {
-            throw new Error("More than one account matches this username. Contact support to resolve it.");
-        }
-
-        const profile = matches.docs[0].data();
-        if (migratingLegacyUsername && profile.username) {
-            throw Object.assign(new Error("This account already has a username. Enter that username to log in."), { code: "auth/user-not-found" });
-        }
-        const loginEmail = profile.authEmail || (profile.versityId ? makeLoginEmail(profile.versityId) : "");
+        const loginDetails = await resolveUsernameLogin({ username, usernameLower: normalizedUsername });
+        const loginEmail = loginDetails.data.loginEmail;
         if (!loginEmail) {
             throw new Error("This account is not configured for username and password sign-in. Try Google sign-in or contact support.");
         }
@@ -234,10 +235,12 @@ idLoginForm.addEventListener("submit", async (e) => {
             password
         );
 
-        if (migratingLegacyUsername || (profile.username && !profile.usernameLower)) {
-            const canonicalUsername = migratingLegacyUsername ? username : profile.username;
+        const profileSnap = await getDoc(doc(db, "users", result.user.uid));
+        const profile = profileSnap.exists() ? profileSnap.data() : {};
+        if ((profile.fullName === username && !profile.username) || (profile.username && !profile.usernameLower)) {
+            const canonicalUsername = profile.username || username;
             try {
-                await updateDoc(matches.docs[0].ref, {
+                await updateDoc(doc(db, "users", result.user.uid), {
                     username: canonicalUsername,
                     usernameLower: canonicalUsername.toLocaleLowerCase()
                 });
@@ -279,7 +282,8 @@ idLoginForm.addEventListener("submit", async (e) => {
         if (
             error.code === "auth/invalid-credential" ||
             error.code === "auth/user-not-found" ||
-            error.code === "auth/wrong-password"
+            error.code === "auth/wrong-password" ||
+            error.code === "functions/not-found"
         ) {
 
             alert(
@@ -323,6 +327,11 @@ googleLoginBtn.addEventListener(
                 browserLocalPersistence
             );
 
+            if (window.NativeAuth?.signInWithGoogle) {
+                isProcessing = true;
+                window.NativeAuth.signInWithGoogle();
+                return;
+            }
 
             const result =
                 await signInWithPopup(
@@ -347,8 +356,18 @@ googleLoginBtn.addEventListener(
                 error
             );
 
+            if (["auth/popup-blocked", "auth/operation-not-supported-in-this-environment", "auth/web-storage-unsupported"].includes(error.code)) {
+                try {
+                    await signInWithRedirect(auth, provider);
+                    return;
+                } catch (redirectError) {
+                    console.error("Google redirect sign-in failed:", redirectError);
+                    error = redirectError;
+                }
+            }
 
             resetGoogleButton();
+            isProcessing = false;
 
 
             if (

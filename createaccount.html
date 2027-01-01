@@ -243,10 +243,6 @@
             getFirestore, 
             doc, 
             setDoc, 
-            collection, 
-            query, 
-            where, 
-            getDocs,
             getDoc,
             serverTimestamp
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -256,6 +252,7 @@
             createUserWithEmailAndPassword,
             updateProfile
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+        import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyARFZiBsFAtgKAtWtMnyka52PORQFolijI",
@@ -270,6 +267,8 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         const auth = getAuth(app);
+        const functions = getFunctions(app);
+        const checkRegistrationUniqueness = httpsCallable(functions, "checkRegistrationUniqueness");
 
         let isGoogleUser = false;
         let uploadedPhotoURL = "";
@@ -436,32 +435,13 @@
                     }
                 }
 
-                const usernameQuery = query(
-                    collection(db, "users"),
-                    where("usernameLower", "==", usernameLower)
-                );
-                const legacyUsernameQuery = query(
-                    collection(db, "users"),
-                    where("username", "==", username)
-                );
-                const lookups = [
-                    getDocs(usernameQuery),
-                    getDocs(legacyUsernameQuery)
-                ];
-                if (versityId) {
-                    lookups.push(getDocs(query(
-                        collection(db, "users"),
-                        where("versityId", "==", versityId)
-                    )));
-                }
-                const [usernameSnapshot, legacyUsernameSnapshot, studentIdSnapshot] = await Promise.all(lookups);
-
-                const matchingUsernameIds = new Set([
-                    ...usernameSnapshot.docs.map(doc => doc.id),
-                    ...legacyUsernameSnapshot.docs.map(doc => doc.id)
-                ]);
-                const isUsernameTaken = [...matchingUsernameIds].some(id => id !== (currentUser ? currentUser.uid : ""));
-                const isDuplicate = studentIdSnapshot?.docs.some(doc => doc.id !== (currentUser ? currentUser.uid : "")) || false;
+                const uniquenessResult = await checkRegistrationUniqueness({
+                    username,
+                    usernameLower,
+                    versityId
+                });
+                const isUsernameTaken = uniquenessResult.data.usernameTaken;
+                const isDuplicate = uniquenessResult.data.versityIdTaken;
 
                 if (isDuplicate) {
                     alert("This student ID is already linked to another account. Please enter a unique ID.");

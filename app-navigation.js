@@ -39,9 +39,14 @@ if (mobileNavContainer) {
 
 async function watchDeveloperAccess() {
   try {
-    const [{ getApps, initializeApp }, { getAuth, onAuthStateChanged }] = await Promise.all([
+    const [
+      { getApps, initializeApp },
+      { getAuth, onAuthStateChanged },
+      { getFirestore, doc, setDoc, deleteDoc, serverTimestamp }
+    ] = await Promise.all([
       import("https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js"),
-      import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js")
+      import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js"),
+      import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js")
     ]);
     const config = {
       apiKey: "AIzaSyARFZiBsFAtgKAtWtMnyka52PORQFolijI",
@@ -54,7 +59,81 @@ async function watchDeveloperAccess() {
     const app = getApps().find((candidate) => candidate.options.projectId === config.projectId)
       || initializeApp(config);
     const auth = getAuth(app);
+    const db = getFirestore(app);
+    let activeUserId = null;
+    let pushToken = null;
+
+    async function savePushToken(uid, token) {
+      const previousUid = localStorage.getItem("ug_fcm_uid");
+      const previousToken = localStorage.getItem("ug_fcm_token");
+      if (previousUid && previousToken && (previousUid !== uid || previousToken !== token)) {
+        await deleteDoc(doc(db, "users", previousUid, "fcmTokens", encodeURIComponent(previousToken)));
+      }
+
+      await setDoc(doc(db, "users", uid, "fcmTokens", encodeURIComponent(token)), {
+        token,
+        platform: "android",
+        updatedAt: serverTimestamp()
+      });
+      localStorage.setItem("ug_fcm_uid", uid);
+      localStorage.setItem("ug_fcm_token", token);
+    }
+
+    window.addEventListener("native-fcm-token", async (event) => {
+      pushToken = event.detail?.token || null;
+      if (activeUserId && pushToken) {
+        try {
+          await savePushToken(activeUserId, pushToken);
+        } catch (error) {
+          console.error("Could not register Android push token:", error);
+        }
+      }
+    });
+
+    const logoutInProgress = new WeakSet();
+    document.addEventListener("click", (event) => {
+      const logoutButton = event.target.closest(
+        "#logoutBtnDesktop, #logoutBtnMobile, #desktopLogoutBtn, #mobileLogoutBtn, .desktop-logout-btn, .mobile-logout-btn"
+      );
+      if (!logoutButton || logoutInProgress.has(logoutButton)) {
+        if (logoutButton) logoutInProgress.delete(logoutButton);
+        return;
+      }
+
+      const savedUid = localStorage.getItem("ug_fcm_uid");
+      const savedToken = localStorage.getItem("ug_fcm_token");
+      if (!activeUserId || !savedUid || !savedToken || savedUid !== activeUserId) return;
+
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      logoutButton.disabled = true;
+      deleteDoc(doc(db, "users", savedUid, "fcmTokens", encodeURIComponent(savedToken)))
+        .then(() => {
+          localStorage.removeItem("ug_fcm_uid");
+          localStorage.removeItem("ug_fcm_token");
+        })
+        .catch((error) => {
+          console.error("Could not remove the Android push token before logout:", error);
+          alert("Could not remove this device's notification registration. Check your connection and try logging out again.");
+        })
+        .finally(() => {
+          logoutButton.disabled = false;
+          logoutInProgress.add(logoutButton);
+          logoutButton.click();
+        });
+    }, true);
+
     onAuthStateChanged(auth, (user) => {
+      activeUserId = user?.uid || null;
+      if (activeUserId && window.NativeAuth?.getFcmToken) {
+        window.NativeAuth.getFcmToken();
+      }
+      if (activeUserId && pushToken) {
+        savePushToken(activeUserId, pushToken).catch((error) => {
+          console.error("Could not register Android push token:", error);
+        });
+      }
+
       const isDeveloper = user?.email?.toLowerCase() === "mushfiquemonowarnamir2006@gmail.com";
       const desktopLink = document.getElementById("devModeNavItem");
       const mobileLink = document.getElementById("devMobileNavItem");

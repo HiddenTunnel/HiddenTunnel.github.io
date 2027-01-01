@@ -280,22 +280,23 @@ feed?.addEventListener("click", async (e) => {
 
   if (el.classList.contains("tweet-comments-toggle")) {
     return;
-  } else if (el.classList.contains("tweet-download")) {
-    fetch(`${API_URL}/download`, {
-      method: "POST", keepalive: true,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-  postId,
-  requestingUid: currentFirebaseUser.uid
-})
-    }).catch(console.error);
-  } else if (el.classList.contains("tweet-repost")) {
-    if (!currentFirebaseUser) return;
-    const post = allFetchedPosts.find((item) => String(item.id) === postId);
-    if (!post) return;
-    const repostId = `${currentFirebaseUser.uid}_${encodeURIComponent(postId)}`;
-    el.disabled = true;
-    try {
+} else if (el.classList.contains("tweet-download")) {
+  fetch(`${API_URL}/download`, {
+    method: "POST",
+    keepalive: true,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      postId,
+      requestingUid: currentFirebaseUser.uid
+    })
+  }).catch(console.error);
+} else if (el.classList.contains("tweet-repost")) {
+  if (!currentFirebaseUser) return;
+  const post = allFetchedPosts.find((item) => String(item.id) === postId);
+  if (!post) return;
+  const repostId = `${currentFirebaseUser.uid}_${encodeURIComponent(postId)}`;
+  el.disabled = true;
+  try {
       const profileSnap = await getDoc(doc(db, "users", currentFirebaseUser.uid));
       const profile = profileSnap.exists() ? profileSnap.data() : {};
       await setDoc(doc(db, "reposts", repostId), {

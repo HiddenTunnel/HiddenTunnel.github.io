@@ -130,7 +130,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'fullName', 'username', 'usernameLower', 'usernameChangedAt',
           'authEmail', 'email', 'phone', 'versityId', 'photo', 'photoURL',
-          'avatar', 'name', 'displayName', 'bio', 'status', 'stealthMode',
+          'avatar', 'name', 'displayName', 'bio', 'status', 'stealthMode', 'pushEnabled',
           'publicSlug', 'profileTheme', 'updatedAt'
         ])
         && (
@@ -474,6 +474,16 @@ service cloud.firestore {
     match /reputationEvents/{eventId} {
       allow read: if signedIn() && resource.data.uid == request.auth.uid;
       allow create, update, delete: if false;
+    }
+
+    match /users/{uid}/fcmTokens/{tokenId} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+        && request.resource.data.token is string
+        && request.resource.data.token.size() <= 4096
+        && request.resource.data.platform == 'android';
     }
 
     match /{document=**} {
