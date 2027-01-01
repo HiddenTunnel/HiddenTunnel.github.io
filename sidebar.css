@@ -210,8 +210,8 @@ html.nav-hidden body.home-feed-page header.mobile-top-bar {
 }
 
 .community-page-shell .community-page {
-  width: 100%;
-  margin: 0;
+  width: calc(100% - var(--sidebar-width));
+  margin: 0 0 0 var(--sidebar-width);
   padding: 24px;
   box-sizing: border-box;
 }
