@@ -150,18 +150,27 @@ function isDeveloperUser(user, env) {
   ));
 }
 
-function commentRow(row, viewer, developer = false) {
-  const canSeeUid = developer || viewer?.uid === row.author_uid;
+function commentRow(row, viewer, developer = false, postOwnerUid = "") {
   return {
     id: row.id,
     post_id: row.post_id,
-    author_uid: canSeeUid ? row.author_uid : null,
+    author_uid: developer ? row.author_uid : null,
     author_name: developer ? row.author_name : "Anonymous",
+    is_author: viewer?.uid === row.author_uid,
+    is_post_owner: viewer?.uid === postOwnerUid,
     text: row.body,
     parent_comment_id: row.parent_comment_id || null,
     created_at: row.created_at,
     updated_at: row.updated_at
   };
+}
+
+async function reactionCount(env, postId) {
+  const result = await env.COMMENTS_DB
+    .prepare("SELECT COUNT(*) AS count FROM post_reactions WHERE post_id = ?")
+    .bind(postId)
+    .first();
+  return Number(result?.count || 0);
 }
 
 async function findPost(env, postId) {
@@ -248,7 +257,7 @@ async function handleCommentRoute(request, env, url, pathname) {
       : null;
     return jsonResponse({
       success: true,
-      comments: rows.map((row) => commentRow(row, viewer, developer)),
+      comments: rows.map((row) => commentRow(row, viewer, developer, post.publisher_uid || "")),
       comment_count: await commentCount(env, postId),
       has_more: hasMore,
       next_cursor: nextCursor
@@ -302,7 +311,7 @@ async function handleCommentRoute(request, env, url, pathname) {
       return jsonResponse({
         success: true,
         duplicate: true,
-        comment: commentRow(prior, user, isDeveloperUser(user, env)),
+        comment: commentRow(prior, user, isDeveloperUser(user, env), post.publisher_uid || ""),
         comment_count: await commentCount(env, postId)
       });
     }
@@ -330,7 +339,7 @@ async function handleCommentRoute(request, env, url, pathname) {
       return jsonResponse({
         success: true,
         duplicate: true,
-        comment: commentRow(duplicate, user, isDeveloperUser(user, env)),
+        comment: commentRow(duplicate, user, isDeveloperUser(user, env), post.publisher_uid || ""),
         comment_count: await commentCount(env, postId)
       });
     }
@@ -340,7 +349,7 @@ async function handleCommentRoute(request, env, url, pathname) {
     ).bind(id).first();
     return jsonResponse({
       success: true,
-      comment: commentRow(created, user, isDeveloperUser(user, env)),
+      comment: commentRow(created, user, isDeveloperUser(user, env), post.publisher_uid || ""),
       comment_count: await commentCount(env, postId)
     }, 201);
   }
@@ -378,7 +387,7 @@ async function handleCommentRoute(request, env, url, pathname) {
     ).bind(commentId).first();
     return jsonResponse({
       success: true,
-      comment: commentRow(updated, user, isDeveloperUser(user, env)),
+      comment: commentRow(updated, user, isDeveloperUser(user, env), post.publisher_uid || ""),
       comment_count: await commentCount(env, postId)
     });
   }
@@ -400,6 +409,75 @@ async function handleCommentRoute(request, env, url, pathname) {
   });
 }
 
+async function handleReactionRoute(request, env, pathname) {
+  if (!env.COMMENTS_DB) return errorResponse("Reactions storage is not configured.", 503);
+
+  const match = /^\/posts\/([^/]+)\/reactions$/.exec(pathname);
+  if (!match) return null;
+
+  let postId;
+  try {
+    postId = decodeURIComponent(match[1]);
+  } catch {
+    return errorResponse("Invalid post ID.", 400);
+  }
+  if (!postId || postId.length > 200) return errorResponse("Invalid post ID.", 400);
+
+  let post;
+  try {
+    post = await findPost(env, postId);
+  } catch (error) {
+    console.error("Could not read post for reactions:", error);
+    return errorResponse("Post storage is unavailable.", 503);
+  }
+  if (!post) return errorResponse("Post not found.", 404);
+
+  let user = null;
+  if (request.headers.has("Authorization")) {
+    try {
+      user = await verifyFirebaseToken(request, env);
+    } catch (error) {
+      console.error("Firebase token verification failed for reaction:", error);
+      return errorResponse("Authentication verification is unavailable.", 503);
+    }
+    if (!user) return errorResponse("Invalid Firebase ID token.", 401);
+  }
+
+  if (request.method === "GET") {
+    const existing = user
+      ? await env.COMMENTS_DB.prepare(
+          "SELECT 1 FROM post_reactions WHERE post_id = ? AND author_uid = ?"
+        ).bind(postId, user.uid).first()
+      : null;
+    return jsonResponse({
+      success: true,
+      reaction_count: await reactionCount(env, postId),
+      is_reacted: Boolean(existing)
+    });
+  }
+
+  if (request.method !== "PUT" && request.method !== "DELETE") {
+    return errorResponse("Endpoint or method not found.", 404);
+  }
+  if (!user) return errorResponse("Sign in to react to posts.", 401);
+
+  if (request.method === "PUT") {
+    await env.COMMENTS_DB.prepare(
+      "INSERT INTO post_reactions (post_id, author_uid, created_at) VALUES (?, ?, ?) ON CONFLICT(post_id, author_uid) DO NOTHING"
+    ).bind(postId, user.uid, Date.now()).run();
+  } else {
+    await env.COMMENTS_DB.prepare(
+      "DELETE FROM post_reactions WHERE post_id = ? AND author_uid = ?"
+    ).bind(postId, user.uid).run();
+  }
+
+  return jsonResponse({
+    success: true,
+    reaction_count: await reactionCount(env, postId),
+    is_reacted: request.method === "PUT"
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -417,24 +495,55 @@ export default {
         return errorResponse("Could not process comment request.", 500);
       }
     }
+    if (pathname.startsWith("/posts/") && pathname.includes("/reactions")) {
+      try {
+        const response = await handleReactionRoute(request, env, pathname);
+        if (response) return response;
+      } catch (error) {
+        console.error("Reaction request failed:", error);
+        return errorResponse("Could not process reaction request.", 500);
+      }
+    }
 
     if (request.method === "GET" && pathname === "/") {
       return jsonResponse({
         status: "online",
         message: "Urban Noir API Worker is active.",
-        endpoints: ["/posts", "/posts/:postId/comments", "/image", "/document", "POST /download", "DELETE /posts"]
+        endpoints: [
+          "/posts",
+          "/posts/:postId/comments",
+          "/posts/:postId/reactions",
+          "/image",
+          "/document",
+          "POST /download",
+          "DELETE /posts"
+        ]
       });
     }
 
     if (request.method === "GET" && pathname === "/posts") {
       try {
+        let viewer = null;
+        if (request.headers.has("Authorization")) {
+          try {
+            viewer = await verifyFirebaseToken(request, env);
+          } catch (error) {
+            console.error("Firebase token verification failed for post list:", error);
+            return errorResponse("Authentication verification is unavailable.", 503);
+          }
+          if (!viewer) return errorResponse("Invalid Firebase ID token.", 401);
+        }
+        const developer = isDeveloperUser(viewer, env);
         const requestedLimit = Number.parseInt(url.searchParams.get("limit") || "12", 10);
         const requestedOffset = Number.parseInt(url.searchParams.get("offset") || "0", 10);
         const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 12;
         const offset = Number.isFinite(requestedOffset) ? Math.max(0, requestedOffset) : 0;
         const serialized = env.POSTS_KV ? await env.POSTS_KV.get("all_posts") : null;
         const postsList = serialized ? JSON.parse(serialized) : [];
-        const posts = postsList.slice(offset, offset + limit);
+        const posts = postsList.slice(offset, offset + limit).map((post) => ({
+          ...post,
+          is_owner: Boolean(viewer && post.publisher_uid === viewer.uid)
+        }));
         if (env.COMMENTS_DB && posts.length) {
           const placeholders = posts.map(() => "?").join(",");
           const counts = await env.COMMENTS_DB.prepare(
@@ -442,6 +551,18 @@ export default {
           ).bind(...posts.map((post) => String(post.id))).all();
           const countMap = new Map(counts.results.map((row) => [row.post_id, Number(row.count)]));
           posts.forEach((post) => { post.comments_count = countMap.get(String(post.id)) || 0; });
+          const reactions = await env.COMMENTS_DB.prepare(
+            `SELECT post_id, COUNT(*) AS count FROM post_reactions WHERE post_id IN (${placeholders}) GROUP BY post_id`
+          ).bind(...posts.map((post) => String(post.id))).all();
+          const reactionCountMap = new Map(reactions.results.map((row) => [row.post_id, Number(row.count)]));
+          posts.forEach((post) => { post.reactions_count = reactionCountMap.get(String(post.id)) || 0; });
+          if (viewer) {
+            const ownReactions = await env.COMMENTS_DB.prepare(
+              `SELECT post_id FROM post_reactions WHERE author_uid = ? AND post_id IN (${placeholders})`
+            ).bind(viewer.uid, ...posts.map((post) => String(post.id))).all();
+            const reactedPostIds = new Set(ownReactions.results.map((row) => row.post_id));
+            posts.forEach((post) => { post.is_reacted = reactedPostIds.has(String(post.id)); });
+          }
         }
         return jsonResponse({
           success: true,

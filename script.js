@@ -192,7 +192,7 @@ function tweetHTML(post) {
     .map((t) => "#" + escapeHTML(t)).join(" ");
   const id = escapeHTML(post.id);
   const uid = currentFirebaseUser?.uid;
-  const canDelete = uid && (post.publisher_uid === uid || uid === DEVELOPER_UID);
+  const canDelete = uid && (post.is_owner || uid === DEVELOPER_UID);
   const actionState = uid ? postActionStates.get(`${uid}:${post.id}`) : null;
   const caption = String(post.caption || "");
   const excerptLength = 320;
@@ -210,8 +210,8 @@ function tweetHTML(post) {
         ${post.file_id ? `<img class="tweet-img" loading="lazy" alt="Post image" src="${API_URL}/image?file_id=${encodeURIComponent(post.file_id)}">` : ""}
         <div class="tweet-actions">
           ${post.doc_id ? `<a class="tweet-download" data-id="${id}" href="${API_URL}/document?doc_id=${encodeURIComponent(post.doc_id)}&filename=${encodeURIComponent(post.doc_name || "Download")}">📎 ${escapeHTML(post.doc_name || "Download")}</a>` : ""}
-          <button type="button" class="tweet-love${actionState?.loved ? " active" : ""}" data-post-action="love" data-id="${id}" aria-pressed="${Boolean(actionState?.loved)}" ${uid ? "" : 'disabled title="Sign in to react"'}>
-            <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg><span>Love</span>
+          <button type="button" class="tweet-love${actionState?.loved ? " active" : ""}" data-post-action="love" data-id="${id}" aria-label="React to post, ${Number(post.reactions_count || 0)} reactions" aria-pressed="${Boolean(actionState?.loved)}" ${uid ? "" : 'disabled title="Sign in to react"'}>
+            <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg><span data-love-count>${Number(post.reactions_count || 0)}</span>
           </button>
           <button type="button" class="tweet-save${actionState?.saved ? " active" : ""}" data-post-action="save" data-id="${id}" aria-pressed="${Boolean(actionState?.saved)}" ${uid ? "" : 'disabled title="Sign in to save"'}>
             <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.75h12a1 1 0 0 1 1 1V21l-7-4.5L5 21V4.75a1 1 0 0 1 1-1Z"/></svg><span>${actionState?.saved ? "Saved" : "Save"}</span>
@@ -232,13 +232,14 @@ async function loadPostActionStates(posts, user) {
   if (!user || !posts.length) return;
   const states = await Promise.all(posts.map(async (post) => {
     const id = postActionDocumentId(user.uid, post.id);
-    const [love, saved] = await Promise.all([
-      getDoc(doc(db, "postReactions", id)),
-      getDoc(doc(db, "savedPosts", id))
-    ]);
+    const saved = await getDoc(doc(db, "savedPosts", id));
     return {
       key: `${user.uid}:${post.id}`,
-      state: { loved: love.exists(), saved: saved.exists() }
+      state: {
+        loved: Boolean(post.is_reacted),
+        saved: saved.exists(),
+        loveCount: Number(post.reactions_count || 0)
+      }
     };
   }));
   states.forEach(({ key, state }) => postActionStates.set(key, state));
@@ -249,23 +250,40 @@ async function togglePostAction(button, postId) {
   if (!user) return;
   button.disabled = true;
   const kind = button.dataset.postAction;
-  const collectionName = kind === "love" ? "postReactions" : "savedPosts";
   const key = `${user.uid}:${postId}`;
-  const state = postActionStates.get(key) || { loved: false, saved: false };
+  const state = postActionStates.get(key) || { loved: false, saved: false, loveCount: 0 };
   const active = kind === "love" ? state.loved : state.saved;
-  const reference = doc(db, collectionName, postActionDocumentId(user.uid, postId));
   try {
-    if (active) {
-      await deleteDoc(reference);
+    let reactionCount = state.loveCount;
+    if (kind === "love") {
+      const response = await fetch(`${API_URL}/posts/${encodeURIComponent(postId)}/reactions`, {
+        method: active ? "DELETE" : "PUT",
+        headers: { "Authorization": `Bearer ${await user.getIdToken()}` }
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || `HTTP ${response.status}`);
+      reactionCount = Number(result.reaction_count || 0);
+    } else if (active) {
+      await deleteDoc(doc(db, "savedPosts", postActionDocumentId(user.uid, postId)));
     } else {
-      await setDoc(reference, { uid: user.uid, postId: String(postId), createdAt: serverTimestamp() });
+      await setDoc(doc(db, "savedPosts", postActionDocumentId(user.uid, postId)), {
+        uid: user.uid,
+        postId: String(postId),
+        createdAt: serverTimestamp()
+      });
     }
-    const updatedState = { ...state, [kind === "love" ? "loved" : "saved"]: !active };
+    const updatedState = {
+      ...state,
+      [kind === "love" ? "loved" : "saved"]: !active,
+      loveCount: reactionCount
+    };
     postActionStates.set(key, updatedState);
     button.classList.toggle("active", !active);
     button.setAttribute("aria-pressed", String(!active));
     const label = button.querySelector("span:last-child");
     if (kind === "love") {
+      label.textContent = String(reactionCount);
+      button.setAttribute("aria-label", `React to post, ${reactionCount} reactions`);
       if (!active) {
         button.classList.remove("active");
         void button.offsetWidth;
@@ -293,7 +311,10 @@ async function loadFeed() {
   if (!feed) return;
   const requestVersion = ++feedLoadVersion;
   try {
-    const response = await fetch(`${API_URL}/posts?limit=30`);
+    const headers = currentFirebaseUser
+      ? { "Authorization": `Bearer ${await currentFirebaseUser.getIdToken()}` }
+      : {};
+    const response = await fetch(`${API_URL}/posts?limit=30`, { headers });
     const data = await response.json();
     if (!response.ok || !data.success) throw new Error(data.error || `HTTP ${response.status}`);
     if (requestVersion !== feedLoadVersion) return;

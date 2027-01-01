@@ -85,9 +85,129 @@ const envFor = (COMMENTS_DB) => ({
   DEVELOPER_UID: "developer-1",
   POSTS_KV: {
     async get() {
-      return JSON.stringify([{ id: "post-1", publisher_uid: "owner-1", caption: "Test post" }]);
+      return JSON.stringify([{
+        id: "post-1",
+        author: "Post Author",
+        publisher_uid: "owner-1",
+        caption: "Test post"
+      }]);
     },
     async put() {}
+  }
+});
+
+test("public post listing preserves post author identity", async () => {
+  const response = await worker.fetch(request("/posts"), envFor(undefined));
+  const data = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(data.posts[0].author, "Post Author");
+  assert.equal(data.posts[0].publisher_uid, "owner-1");
+  assert.equal(data.posts[0].is_owner, false);
+});
+
+test("post author can manage their post and sees its existing identity fields", async () => {
+  const { token, publicJwk } = await createFirebaseToken("owner-1");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ keys: [publicJwk] }), {
+    headers: { "Content-Type": "application/json" }
+  });
+
+  try {
+    const response = await worker.fetch(request("/posts", "GET", undefined, {
+      Authorization: `Bearer ${token}`
+    }), envFor(undefined));
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(data.posts[0].author, "Post Author");
+    assert.equal(data.posts[0].publisher_uid, "owner-1");
+    assert.equal(data.posts[0].is_owner, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("developer post listing includes post author identity", async () => {
+  const { token, publicJwk } = await createFirebaseToken("developer-1");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ keys: [publicJwk] }), {
+    headers: { "Content-Type": "application/json" }
+  });
+
+  try {
+    const response = await worker.fetch(request("/posts", "GET", undefined, {
+      Authorization: `Bearer ${token}`
+    }), envFor(undefined));
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(data.posts[0].author, "Post Author");
+    assert.equal(data.posts[0].publisher_uid, "owner-1");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("moderator post edits preserve post author identity", async () => {
+  const { token, publicJwk } = await createFirebaseToken("moderator-1", { moderator: true });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ keys: [publicJwk] }), {
+    headers: { "Content-Type": "application/json" }
+  });
+
+  try {
+    const response = await worker.fetch(request("/posts/edit", "PUT", {
+      postId: "post-1",
+      caption: "Updated caption",
+      author: "Updated author"
+    }, { Authorization: `Bearer ${token}` }), envFor(undefined));
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(data.post.author, "Updated author");
+    assert.equal(data.post.publisher_uid, "owner-1");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("post listing reports public reaction totals without exposing reactor identities", async () => {
+  const { token, publicJwk } = await createFirebaseToken("reader-1");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ keys: [publicJwk] }), {
+    headers: { "Content-Type": "application/json" }
+  });
+  const db = {
+    prepare(sql) {
+      return {
+        bind() {
+          return {
+            async all() {
+              if (sql.includes("post_reactions")) {
+                return { results: [{ post_id: "post-1", count: 3 }] };
+              }
+              return { results: [] };
+            }
+          };
+        }
+      };
+    }
+  };
+
+  try {
+    const response = await worker.fetch(request("/posts", "GET", undefined, {
+      Authorization: `Bearer ${token}`
+    }), envFor(db));
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(data.posts[0].author, "Post Author");
+    assert.equal(data.posts[0].publisher_uid, "owner-1");
+    assert.equal(data.posts[0].reactions_count, 3);
+    assert.equal(data.posts[0].is_reacted, true);
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });
 
@@ -128,6 +248,7 @@ test("comment listing is public, paginated, and returns a database-derived count
   assert.equal(data.comments[0].text, "A comment");
   assert.equal(data.comments[0].author_name, "Anonymous");
   assert.equal(data.comments[0].author_uid, null);
+  assert.equal(data.comments[0].is_author, false);
   assert.equal(db.calls.length, 2);
 });
 
@@ -192,6 +313,95 @@ test("authenticated non-developer comment reads keep other commenters anonymous"
     assert.equal(response.status, 200);
     assert.equal(data.comments[0].author_name, "Anonymous");
     assert.equal(data.comments[0].author_uid, null);
+    assert.equal(data.comments[0].is_author, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("comment authors can manage their comments without receiving their identity fields", async () => {
+  const { token, publicJwk } = await createFirebaseToken("writer-1");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ keys: [publicJwk] }), {
+    headers: { "Content-Type": "application/json" }
+  });
+  const response = await worker.fetch(request("/posts/post-1/comments", "GET", undefined, {
+    Authorization: `Bearer ${token}`
+  }), envFor(createDb({
+    comments: [{
+      id: "comment-1",
+      post_id: "post-1",
+      author_uid: "writer-1",
+      author_name: "Writer",
+      body: "A comment",
+      created_at: 1700000000000,
+      updated_at: 1700000000000
+    }],
+    count: 1
+  })));
+
+  try {
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(data.comments[0].author_name, "Anonymous");
+    assert.equal(data.comments[0].author_uid, null);
+    assert.equal(data.comments[0].is_author, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("post reactions return totals and are idempotently added or removed", async () => {
+  const { token, publicJwk } = await createFirebaseToken("writer-1");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ keys: [publicJwk] }), {
+    headers: { "Content-Type": "application/json" }
+  });
+  const reactions = new Set();
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            async first() {
+              if (sql.includes("COUNT(*)")) {
+                return { count: [...reactions].filter((uid) => values[0] === "post-1" && uid).length };
+              }
+              if (sql.includes("SELECT 1 FROM post_reactions")) {
+                return reactions.has(values[1]) ? { "1": 1 } : null;
+              }
+              return null;
+            },
+            async run() {
+              if (sql.startsWith("INSERT INTO post_reactions")) reactions.add(values[1]);
+              if (sql.startsWith("DELETE FROM post_reactions")) reactions.delete(values[1]);
+              return { success: true };
+            }
+          };
+        }
+      };
+    }
+  };
+  const env = envFor(db);
+
+  try {
+    const react = () => worker.fetch(request("/posts/post-1/reactions", "PUT", undefined, {
+      Authorization: `Bearer ${token}`
+    }), env);
+    const added = await react();
+    const addedData = await added.json();
+    await react();
+    const duplicateData = await (await react()).json();
+    const removed = await worker.fetch(request("/posts/post-1/reactions", "DELETE", undefined, {
+      Authorization: `Bearer ${token}`
+    }), env);
+    const removedData = await removed.json();
+
+    assert.equal(addedData.reaction_count, 1);
+    assert.equal(duplicateData.reaction_count, 1);
+    assert.equal(removedData.reaction_count, 0);
+    assert.equal(removedData.is_reacted, false);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -298,9 +508,9 @@ test("authenticated comment creation is idempotent and uses the verified Firebas
     const duplicateData = await duplicate.json();
 
     assert.equal(first.status, 201);
-    assert.equal(firstData.comment.author_uid, "writer-1");
+    assert.equal(firstData.comment.author_uid, null);
     assert.equal(firstData.comment.author_name, "Anonymous");
-    assert.equal(firstData.comment.author_uid, "writer-1");
+    assert.equal(firstData.comment.is_author, true);
     assert.equal(firstData.comment.parent_comment_id, null);
     assert.equal(duplicate.status, 200);
     assert.equal(duplicateData.duplicate, true);

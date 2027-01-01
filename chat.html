@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Underground Chat</title>
     <meta name="theme-color" content="#000000">
-    
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    
+
     <link rel="stylesheet" href="style.css">
     <style>
         :root {
@@ -17,6 +17,8 @@
             --orange: #ffb09c;
             --bg: #000000;
             --card-bg: #0d0d0d;
+            --border: rgba(255, 255, 255, 0.08);
+            --surface-pill: #182222;
         }
 
         *, *::before, *::after {
@@ -29,7 +31,8 @@
             display: none !important;
         }
 
-        body {
+        html, body {
+            width: 100%;
             height: 100%;
             overflow: hidden;
             background-color: var(--bg);
@@ -53,10 +56,7 @@
             display: flex;
             overflow: hidden;
             position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
+            inset: 0;
             z-index: 10;
         }
 
@@ -76,7 +76,7 @@
             min-height: 60px;
             flex-shrink: 0;
             background: #0a0a0a;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            border-bottom: 1px solid var(--border);
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -88,6 +88,7 @@
             display: flex;
             align-items: center;
             gap: 12px;
+            min-width: 0;
         }
 
         .peer-info-trigger {
@@ -95,6 +96,7 @@
             align-items: center;
             gap: 12px;
             cursor: pointer;
+            min-width: 0;
         }
 
         .back-btn {
@@ -106,6 +108,7 @@
             display: flex;
             align-items: center;
             padding: 4px;
+            flex-shrink: 0;
         }
 
         .peer-avatar {
@@ -114,12 +117,16 @@
             border-radius: 50%;
             object-fit: cover;
             border: 1.5px solid var(--green);
+            flex-shrink: 0;
         }
 
         .peer-info h3 {
             font-size: 0.95rem;
             font-weight: 600;
             color: #fff;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
         .peer-info p {
@@ -127,32 +134,120 @@
             color: #888;
         }
 
+        .chat-switches {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
         .chat-messages {
             flex: 1;
             min-height: 0;
             overflow-y: auto;
-            padding: 16px;
+            padding: 14px clamp(12px, 2vw, 24px);
             display: flex;
             flex-direction: column;
-            gap: 12px;
-            scroll-behavior: auto;
+            gap: 4px;
+            scroll-behavior: smooth;
             overscroll-behavior: contain;
+            touch-action: pan-y;
             -webkit-overflow-scrolling: touch;
         }
 
-        .message-bubble {
-            max-width: 75%;
-            padding: 10px 14px;
-            border-radius: 16px;
-            font-size: 0.9rem;
-            line-height: 1.4;
-            word-wrap: break-word;
-            position: relative;
-            animation: fadeIn 0.12s ease-out;
+        .time-divider {
+            align-self: center;
+            margin: 12px 0 6px;
+            padding: 2px 10px;
+            border-radius: 999px;
+            font-size: 0.68rem;
+            color: #7e8d8d;
+            letter-spacing: 0.02em;
+            user-select: none;
         }
 
-        .message-bubble.has-reply {
-            padding-top: 7px;
+        .edited-tag {
+            font-size: 0.66rem;
+            font-weight: 500;
+            color: var(--green);
+            margin-bottom: 2px;
+            padding: 0 6px;
+            user-select: none;
+        }
+
+        .edited-tag.sent {
+            align-self: flex-end;
+        }
+
+        .edited-tag.received {
+            align-self: flex-start;
+        }
+
+        .message-bubble {
+            width: fit-content;
+            max-width: min(72%, 640px);
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            line-height: 1.32;
+            word-wrap: break-word;
+            position: relative;
+            transition: transform 160ms cubic-bezier(.2, .8, .2, 1);
+            animation: message-in 180ms cubic-bezier(.2, .8, .2, 1) both;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .message-bubble.has-reactions {
+            margin-bottom: 16px;
+        }
+
+        .message-bubble.grouped-next.sent {
+            border-bottom-right-radius: 6px;
+        }
+
+        .message-bubble.grouped-next.received {
+            border-bottom-left-radius: 6px;
+        }
+
+        .message-bubble.grouped-prev.sent {
+            border-top-right-radius: 8px;
+        }
+
+        .message-bubble.grouped-prev.received {
+            border-top-left-radius: 8px;
+        }
+
+        /* Swipe-to-reply icon indicator */
+        .message-bubble::before {
+            content: "↩";
+            position: absolute;
+            top: 50%;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #141d1d;
+            border: 1px solid rgba(63, 169, 169, 0.35);
+            color: var(--green);
+            font-size: 0.9rem;
+            display: grid;
+            place-items: center;
+            opacity: 0;
+            transform: translateY(-50%) scale(0.7);
+            transition: opacity 140ms ease, transform 140ms ease;
+            pointer-events: none;
+        }
+
+        .message-bubble.sent::before {
+            right: -36px;
+        }
+
+        .message-bubble.received::before {
+            left: -36px;
+        }
+
+        .message-bubble.swipe-replying::before {
+            opacity: 1;
+            transform: translateY(-50%) scale(1);
         }
 
         .message-text {
@@ -161,13 +256,13 @@
         }
 
         .message-reply-quote {
-            margin-bottom: 6px;
-            padding: 5px 8px;
+            margin-bottom: 5px;
+            padding: 4px 8px;
             border-left: 2px solid currentColor;
             border-radius: 4px;
-            background: rgba(0, 0, 0, .12);
-            opacity: .8;
-            font-size: .78rem;
+            background: rgba(0, 0, 0, .14);
+            opacity: .85;
+            font-size: .76rem;
         }
 
         .message-reply-quote strong,
@@ -179,13 +274,30 @@
         }
 
         .message-reply-quote strong {
-            margin-bottom: 2px;
-            font-size: .72rem;
+            margin-bottom: 1px;
+            font-size: .7rem;
+        }
+
+        @keyframes message-in {
+            from { opacity: 0; transform: translateY(7px) scale(.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        @keyframes reply-preview-in {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
         }
 
         @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(5px); }
-            to { opacity: 1; transform: translateY(0); }
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .message-bubble, .reply-preview, .send-btn {
+                animation-duration: .01ms !important;
+                transition-duration: .01ms !important;
+            }
         }
 
         .message-bubble.sent {
@@ -193,31 +305,35 @@
             background: var(--green);
             color: #000;
             font-weight: 500;
-            border-bottom-right-radius: 4px;
+            border: 1px solid rgba(63, 169, 169, 0.45);
         }
 
         .message-bubble.received {
             align-self: flex-start;
-            background: #181818;
+            background: #151919;
             color: #eee;
-            border-bottom-left-radius: 4px;
-            border: 1px solid rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(63, 169, 169, 0.18);
         }
 
         .sender-title {
-            font-size: 0.72rem;
+            font-size: 0.7rem;
             font-weight: 700;
             color: var(--orange);
-            margin-bottom: 3px;
+            margin-bottom: 2px;
             display: block;
         }
 
         .msg-time {
-            font-size: 0.65rem;
-            display: block;
-            margin-top: 4px;
-            opacity: 0.7;
+            display: none;
+            font-size: 0.64rem;
+            margin-top: 3px;
+            opacity: 0.75;
             text-align: right;
+        }
+
+        .message-bubble.show-time .msg-time,
+        .message-bubble:hover .msg-time {
+            display: block;
         }
 
         .message-photo {
@@ -236,42 +352,63 @@
             margin-top: 6px;
         }
 
+        /* Solid, crisp corner reaction pills (no transparency bleed) */
         .message-reactions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 4px;
-            margin-top: 5px;
+            position: absolute;
+            bottom: -13px;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            z-index: 3;
+        }
+
+        .message-bubble.sent .message-reactions {
+            right: 8px;
+        }
+
+        .message-bubble.received .message-reactions {
+            left: 8px;
         }
 
         .message-reactions button {
-            min-width: 27px;
-            min-height: 23px;
-            padding: 1px 6px;
-            border: 1px solid rgba(255,255,255,.12);
-            border-radius: 14px;
-            background: rgba(0,0,0,.16);
-            color: inherit;
-            font: inherit;
-            font-size: .72rem;
+            min-width: 28px;
+            height: 22px;
+            padding: 0 7px;
+            border: 2px solid #080808;
+            border-radius: 999px;
+            background: var(--surface-pill);
+            color: #ffffff;
+            font-family: inherit;
+            font-size: 0.7rem;
+            font-weight: 600;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
             cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+            opacity: 1;
         }
 
         .message-reactions button.active {
-            border-color: var(--green);
-            background: rgba(63,169,169,.2);
+            background: #123333;
+            border-color: #080808;
+            box-shadow: 0 0 0 1px var(--green), 0 2px 6px rgba(0, 0, 0, 0.7);
+            color: #ffffff;
         }
 
         .message-action-bar {
             position: fixed;
-            z-index: 100;
+            z-index: 200;
             display: flex;
             align-items: center;
-            gap: 3px;
-            padding: 5px;
-            border: 1px solid rgba(255,255,255,.12);
-            border-radius: 24px;
-            background: #171717;
-            box-shadow: 0 6px 20px rgba(0,0,0,.45);
+            gap: 2px;
+            padding: 5px 6px;
+            border: 1px solid rgba(63, 169, 169, 0.35);
+            border-radius: 26px;
+            background: #131818;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
         }
 
         .message-action-bar[hidden] {
@@ -295,13 +432,22 @@
 
         .message-action-bar button:hover,
         .message-action-bar button.active {
-            background: rgba(255,255,255,.12);
+            background: rgba(63, 169, 169, 0.25);
         }
 
-        .message-action-bar .reply-message-btn {
-            min-width: 56px;
-            font-size: .76rem;
+        .message-action-bar .action-text-btn {
+            min-width: 48px;
+            padding: 0 10px;
+            font-size: 0.76rem;
             font-weight: 600;
+            color: var(--green);
+        }
+
+        .message-action-bar .action-divider {
+            width: 1px;
+            height: 20px;
+            background: rgba(255, 255, 255, 0.12);
+            margin: 0 3px;
         }
 
         .message-action-bar button:focus-visible,
@@ -319,11 +465,16 @@
             padding: 7px 10px;
             border-left: 2px solid var(--green);
             border-radius: 5px;
-            background: #191919;
+            background: #141919;
+        }
+
+        .reply-preview.edit-mode {
+            border-left-color: var(--orange);
         }
 
         .reply-preview.visible {
             display: flex;
+            animation: reply-preview-in 160ms ease-out both;
         }
 
         .reply-preview-copy {
@@ -345,6 +496,10 @@
             color: var(--green);
         }
 
+        .reply-preview.edit-mode .reply-preview-copy strong {
+            color: var(--orange);
+        }
+
         .reply-preview button {
             flex: 0 0 28px;
             width: 28px;
@@ -359,10 +514,10 @@
 
         .chat-input-wrapper {
             flex-shrink: 0;
-            padding: 12px 16px;
-            background: #111111;
-            border-top: 1px solid rgba(255, 255, 255, 0.08);
-            padding-bottom: calc(12px + env(safe-area-inset-bottom));
+            padding: 10px 16px;
+            background: #0a0d0d;
+            border-top: 1px solid var(--border);
+            padding-bottom: calc(10px + env(safe-area-inset-bottom));
         }
 
         .chat-input-form {
@@ -375,29 +530,29 @@
             flex: 1;
             min-width: 0;
             background: #050505;
-            border: 1px solid rgba(63, 169, 169, 0.2);
+            border: 1px solid rgba(63, 169, 169, 0.22);
             border-radius: 24px;
-            padding: 12px 18px;
+            padding: 10px 16px;
             color: #fff;
-            font-size: 0.9rem;
+            font-size: 16px;
             outline: none;
             transition: border-color 0.15s ease;
-            font-size: 16px;
         }
 
         .chat-input-form input:focus {
             border-color: var(--green);
+            box-shadow: 0 0 0 3px rgba(63, 169, 169, 0.14);
         }
 
         .chat-media-btn {
-            flex: 0 0 42px;
-            width: 42px;
-            height: 42px;
-            border: 1px solid rgba(63,169,169,.35);
+            flex: 0 0 40px;
+            width: 40px;
+            height: 40px;
+            border: 1px solid rgba(63, 169, 169, 0.32);
             border-radius: 50%;
             background: #050505;
             color: #fff;
-            font-size: 1.15rem;
+            font-size: 1.1rem;
             cursor: pointer;
         }
 
@@ -413,15 +568,19 @@
         .send-btn {
             background: var(--green);
             border: none;
-            width: 42px;
-            height: 42px;
+            width: 40px;
+            height: 40px;
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
             flex-shrink: 0;
-            transition: transform 0.2s ease;
+            transition: transform 0.2s ease, background-color 0.2s ease;
+        }
+
+        .send-btn.edit-mode {
+            background: var(--orange);
         }
 
         .send-btn:active {
@@ -434,15 +593,14 @@
         }
 
         .send-btn svg {
-            width: 20px;
-            height: 20px;
+            width: 19px;
+            height: 19px;
             fill: #000;
         }
 
         .profile-modal-overlay {
             position: fixed;
-            top: 0;
-            left: 0;
+            inset: 0;
             width: 100vw;
             height: 100vh;
             background: rgba(0, 0, 0, 0.75);
@@ -518,16 +676,11 @@
             align-items: center;
             justify-content: center;
             gap: 8px;
-            transition: transform 0.2s ease;
-        }
-
-        .modal-action-btn:active {
-            transform: scale(0.96);
         }
 
         .friend-list-heading {
             padding: 22px 18px 14px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            border-bottom: 1px solid var(--border);
         }
 
         .friend-list-heading h2 {
@@ -645,91 +798,47 @@
 
         @media (min-width: 769px) {
             .chat-container {
-                top: 4vh;
-                bottom: 4vh;
-                height: 92vh;
-                height: 92dvh;
-                border: 1px solid rgba(255, 255, 255, 0.08);
+                top: 3vh;
+                bottom: 3vh;
+                height: 94vh;
+                height: 94dvh;
+                max-width: 1240px;
+                border: 1px solid var(--border);
                 border-radius: 18px;
                 box-shadow: 0 24px 80px rgba(0, 0, 0, 0.48);
             }
 
             .friends-sidebar {
-                width: 285px;
-                flex: 0 0 285px;
+                width: 300px;
+                flex: 0 0 300px;
                 display: flex;
                 flex-direction: column;
                 background: #090909;
-                border-right: 1px solid rgba(255, 255, 255, 0.08);
+                border-right: 1px solid var(--border);
             }
 
             .friend-switch {
                 display: inline-flex;
             }
 
-            .chat-header-left {
-                min-width: 0;
-            }
-
-            .peer-info-trigger {
-                min-width: 0;
-            }
-
             .peer-info h3 {
                 max-width: min(36vw, 360px);
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
             }
         }
 
         @media (max-width: 768px) {
-            html, body {
-                width: 100%;
-                height: 100%;
-                overflow: hidden;
-            }
-
-            .chat-container {
-                height: 100dvh;
-                width: 100%;
-                max-width: none;
-                border-radius: 0;
-                margin: 0;
-            }
-
-            .chat-header {
-                min-height: 60px;
-                flex-shrink: 0;
-            }
-
-            .chat-messages {
-                flex: 1;
-                overflow-y: auto;
-                padding-bottom: 10px;
-            }
-
-            .chat-input-wrapper {
-                flex-shrink: 0;
-                padding-bottom: calc(12px + env(safe-area-inset-bottom));
-            }
-
             .message-bubble {
-                max-width: 88%;
+                max-width: 82%;
             }
 
             .peer-info h3 {
                 max-width: calc(100vw - 130px);
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
             }
         }
 
         @media (max-width: 380px) {
             .chat-input-wrapper {
-                padding-right: 8px;
-                padding-left: 8px;
+                padding-inline: 8px;
             }
 
             .chat-input-form {
@@ -741,11 +850,6 @@
                 flex-basis: 36px;
                 width: 36px;
                 height: 36px;
-            }
-
-            .chat-input-form input {
-                padding-right: 10px;
-                padding-left: 10px;
             }
         }
     </style>
@@ -763,88 +867,84 @@
                 <p class="friend-empty">Loading conversations...</p>
             </div>
         </aside>
+
         <section class="chat-main" aria-label="Chat conversation">
-        <!-- Chat Header -->
-        <div class="chat-header">
-            <div class="chat-header-left">
-                <button class="back-btn" id="backBtn">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-                </button>
-                <div class="peer-info-trigger" id="peerInfoTrigger">
-                    <img id="peerAvatar" class="peer-avatar" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%233FA9A9'><circle cx='12' cy='12' r='10'/></svg>" alt="Avatar">
-                    <div class="peer-info">
-                        <h3 id="peerName">Loading...</h3>
-                        <p id="peerStatus">Online</p>
+            <div class="chat-header">
+                <div class="chat-header-left">
+                    <button class="back-btn" id="backBtn" type="button" aria-label="Back to messages">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                    </button>
+                    <div class="peer-info-trigger" id="peerInfoTrigger">
+                        <img id="peerAvatar" class="peer-avatar" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%233FA9A9'><circle cx='12' cy='12' r='10'/></svg>" alt="Avatar">
+                        <div class="peer-info">
+                            <h3 id="peerName">Loading...</h3>
+                            <p id="peerStatus">Online</p>
+                        </div>
                     </div>
                 </div>
-            </div>
-            <div class="chat-switches" aria-label="Switch conversation">
-                <button class="friend-switch" id="previousFriend" type="button" aria-label="Previous conversation">&#8592;</button>
-                <button class="friend-switch" id="nextFriend" type="button" aria-label="Next conversation">&#8594;</button>
-            </div>
-        </div>
-
-        <!-- Chat Messages Area -->
-        <div class="chat-messages" id="chatMessages">
-            <!-- Dynamic Messages -->
-        </div>
-
-        <!-- Chat Input Form -->
-        <div class="chat-input-wrapper">
-            <input type="file" id="photoMessageInput" class="chat-media-input" accept="image/*">
-            <div class="reply-preview" id="replyPreview">
-                <div class="reply-preview-copy">
-                    <strong id="replyPreviewSender"></strong>
-                    <span id="replyPreviewText"></span>
+                <div class="chat-switches" aria-label="Switch conversation">
+                    <button class="friend-switch" id="previousFriend" type="button" aria-label="Previous conversation">&#8592;</button>
+                    <button class="friend-switch" id="nextFriend" type="button" aria-label="Next conversation">&#8594;</button>
                 </div>
-                <button type="button" id="cancelReplyBtn" aria-label="Cancel reply">×</button>
             </div>
-            <form class="chat-input-form" id="chatForm">
-                <button type="button" class="chat-media-btn" id="sharePhotoBtn" aria-label="Share a photo" title="Share a photo">📷</button>
-                <button type="button" class="chat-media-btn" id="recordVoiceBtn" aria-label="Record a voice message" title="Record a voice message">🎙️</button>
-                <input type="text" id="messageInput" placeholder="Write a message..." autocomplete="off" enterkeyhint="send" required>
-                <button type="submit" class="send-btn" id="sendBtn">
-                    <svg viewBox="0 0 24 24">
-                        <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
-                    </svg>
-                </button>
-            </form>
-        </div>
+
+            <div class="chat-messages" id="chatMessages">
+                <p class="friend-empty">Loading messages...</p>
+            </div>
+
+            <div class="chat-input-wrapper">
+                <input type="file" id="photoMessageInput" class="chat-media-input" accept="image/*">
+                <div class="reply-preview" id="replyPreview">
+                    <div class="reply-preview-copy">
+                        <strong id="replyPreviewSender"></strong>
+                        <span id="replyPreviewText"></span>
+                    </div>
+                    <button type="button" id="cancelReplyBtn" aria-label="Cancel">×</button>
+                </div>
+                <form class="chat-input-form" id="chatForm">
+                    <button type="button" class="chat-media-btn" id="sharePhotoBtn" aria-label="Share a photo" title="Share a photo">📷</button>
+                    <button type="button" class="chat-media-btn" id="recordVoiceBtn" aria-label="Record a voice message" title="Record a voice message">🎙️</button>
+                    <input type="text" id="messageInput" placeholder="Write a message..." autocomplete="off" enterkeyhint="send" required>
+                    <button type="submit" class="send-btn" id="sendBtn" aria-label="Send message">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                        </svg>
+                    </button>
+                </form>
+            </div>
         </section>
     </div>
+
     <div class="message-action-bar" id="messageActionBar" role="toolbar" aria-label="Message actions" hidden></div>
 
-    <!-- Peer Profile Modal -->
     <div class="profile-modal-overlay" id="profileModal">
         <div class="profile-modal-card">
-            <button class="modal-close-btn" id="closeModalBtn">✕</button>
+            <button class="modal-close-btn" id="closeModalBtn" type="button" aria-label="Close modal">✕</button>
             <img id="modalAvatar" class="modal-avatar" src="" alt="User Avatar">
             <h3 id="modalName" class="modal-name">User Name</h3>
             <p id="modalSub" class="modal-sub">ID: ...</p>
-            <button class="modal-action-btn" id="viewIdBtn">
+            <button class="modal-action-btn" id="viewIdBtn" type="button">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
                 View Profile ID
             </button>
         </div>
     </div>
 
-    <!-- Firebase Logic -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-        import { 
-            getFirestore, 
-            collection, 
+        import {
+            getFirestore,
+            collection,
             getDocs,
-            addDoc, 
-            query, 
-            orderBy, 
-            onSnapshot, 
-            serverTimestamp, 
-            doc, 
-            getDoc, 
-            setDoc, 
-            updateDoc, 
-            arrayRemove,
+            addDoc,
+            query,
+            orderBy,
+            onSnapshot,
+            serverTimestamp,
+            doc,
+            getDoc,
+            setDoc,
+            updateDoc,
             runTransaction,
             where
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -882,6 +982,7 @@
         const recordVoiceBtn = document.getElementById('recordVoiceBtn');
         const peerName = document.getElementById('peerName');
         const peerAvatar = document.getElementById('peerAvatar');
+        const peerStatus = document.getElementById('peerStatus');
         const backBtn = document.getElementById('backBtn');
         const peerInfoTrigger = document.getElementById('peerInfoTrigger');
         const friendList = document.getElementById('friendList');
@@ -893,6 +994,7 @@
         const replyPreviewText = document.getElementById('replyPreviewText');
         const cancelReplyBtn = document.getElementById('cancelReplyBtn');
         const messageActionBar = document.getElementById('messageActionBar');
+        const chatHeader = document.querySelector('.chat-header');
 
         const profileModal = document.getElementById('profileModal');
         const closeModalBtn = document.getElementById('closeModalBtn');
@@ -904,61 +1006,598 @@
         let currentUserId = null;
         let currentSenderProfile = null;
         let isPeerDeleted = false;
-        let lastSenderId = null;
         let unsubscribeSnapshot = null;
         let unsubscribeFriends = null;
         let friends = [];
-        let users = [];
         let isSending = false;
         let mediaRecorder = null;
         let voiceStream = null;
         let voiceChunks = [];
         let voiceRecordingTimer = null;
-        let discardVoiceOnUnload = false;
         let replyingTo = null;
-        let messagePressTimer = null;
-        let messagePressStart = null;
+        let editingMessage = null;
         let longPressClickUntil = 0;
-        let activeActionMessage = null;
+        let initialSnapshotDone = false;
+        let fallbackLoadedOnce = false;
 
         const reactionOptions = ["👍", "❤️", "😂", "😮", "🔥"];
 
-        backBtn.onclick = () => window.location.href = "user.html";
+        backBtn.onclick = () => { window.location.href = "user.html"; };
+        peerInfoTrigger.onclick = () => { profileModal.style.display = "flex"; };
+        closeModalBtn.onclick = () => { profileModal.style.display = "none"; };
+        profileModal.onclick = (e) => { if (e.target === profileModal) profileModal.style.display = "none"; };
+        viewIdBtn.onclick = () => { if (peerUid) window.location.href = `friendsid.html?uid=${peerUid}`; };
 
-        peerInfoTrigger.onclick = () => {
-            profileModal.style.display = "flex";
-        };
+        function hideActionBar() {
+            messageActionBar.hidden = true;
+        }
 
-        closeModalBtn.onclick = () => {
-            profileModal.style.display = "none";
-        };
-
-        profileModal.onclick = (e) => {
-            if (e.target === profileModal) profileModal.style.display = "none";
-        };
-
-        viewIdBtn.onclick = () => {
-            if (peerUid) {
-                window.location.href = `friendsid.html?uid=${peerUid}`;
-            }
-        };
-
-        onAuthStateChanged(auth, async (user) => {
-            if (user) {
-                currentUserId = user.uid;
-                if (!chatId || !peerUid) {
-                    alert("Invalid Chat Room");
-                    window.location.href = "user.html";
-                    return;
-                }
-                await fetchCurrentUserProfile();
-                await loadPeerInfo();
-                listenFriends();
-                listenMessages();
-            } else {
-                window.location.href = "login.html";
+        chatMessages.addEventListener('scroll', hideActionBar, { passive: true });
+        document.addEventListener('click', (e) => {
+            if (!messageActionBar.hidden && !messageActionBar.contains(e.target) && !e.target.closest('.message-bubble')) {
+                hideActionBar();
             }
         });
+
+        function clearComposerMode() {
+            replyingTo = null;
+            editingMessage = null;
+            replyPreview.classList.remove('visible', 'edit-mode');
+            sendBtn.classList.remove('edit-mode');
+            messageInput.placeholder = "Write a message...";
+            replyPreviewSender.textContent = "";
+            replyPreviewText.textContent = "";
+        }
+
+        function setReplyTarget(payload) {
+            clearComposerMode();
+            replyingTo = payload;
+            replyPreviewSender.textContent = `Replying to ${payload.senderName || "User"}`;
+            replyPreviewText.textContent = payload.text || (payload.photoUrl ? "Photo" : payload.audioUrl ? "Voice message" : "Message");
+            replyPreview.classList.add('visible');
+            messageInput.focus();
+        }
+
+        function setEditTarget(payload) {
+            clearComposerMode();
+            editingMessage = payload;
+            replyPreviewSender.textContent = "Editing message";
+            replyPreviewText.textContent = payload.text || "";
+            replyPreview.classList.add('visible', 'edit-mode');
+            sendBtn.classList.add('edit-mode');
+            messageInput.value = payload.text || "";
+            messageInput.placeholder = "Edit message...";
+            messageInput.focus();
+            messageInput.setSelectionRange(messageInput.value.length, messageInput.value.length);
+        }
+
+        cancelReplyBtn.onclick = () => {
+            if (editingMessage) messageInput.value = "";
+            clearComposerMode();
+        };
+
+        function positionActionBar(bubbleEl) {
+            const bubbleRect = bubbleEl.getBoundingClientRect();
+            const headerBottom = chatHeader ? chatHeader.getBoundingClientRect().bottom : 60;
+            const margin = 8;
+
+            messageActionBar.hidden = false;
+            const barRect = messageActionBar.getBoundingClientRect();
+
+            let top = bubbleRect.top - barRect.height - 8;
+            if (top < headerBottom + margin) {
+                top = Math.min(window.innerHeight - barRect.height - margin, bubbleRect.bottom + 8);
+            }
+
+            let left = bubbleRect.left + (bubbleRect.width / 2) - (barRect.width / 2);
+            left = Math.max(margin, Math.min(window.innerWidth - barRect.width - margin, left));
+
+            messageActionBar.style.top = `${top}px`;
+            messageActionBar.style.left = `${left}px`;
+        }
+
+        async function toggleReaction(messageId, emoji) {
+            if (!currentUserId || !chatId || !messageId) return;
+            const msgRef = doc(db, "chats", chatId, "messages", messageId);
+            const entry = `${currentUserId}:${emoji}`;
+
+            await runTransaction(db, async (tx) => {
+                const snap = await tx.get(msgRef);
+                if (!snap.exists()) return;
+                const data = snap.data();
+                const current = Array.isArray(data.reactions) ? data.reactions : [];
+                const sameUserEntries = current.filter((r) => r.startsWith(`${currentUserId}:`));
+                const hasThis = current.includes(entry);
+
+                const next = current.filter((r) => !r.startsWith(`${currentUserId}:`));
+                if (!hasThis || sameUserEntries.length > 1) {
+                    next.push(entry);
+                }
+                tx.update(msgRef, { reactions: next });
+            });
+        }
+
+        function openActionBarForBubble(bubbleEl, msgData) {
+            messageActionBar.innerHTML = "";
+
+            const replyBtn = document.createElement('button');
+            replyBtn.type = 'button';
+            replyBtn.className = 'action-text-btn';
+            replyBtn.textContent = 'Reply';
+            replyBtn.onclick = () => {
+                setReplyTarget({
+                    id: msgData.id,
+                    senderId: msgData.senderId,
+                    senderName: msgData.senderId === currentUserId ? (currentSenderProfile?.senderName || "You") : (msgData.senderName || peerName.textContent),
+                    text: msgData.text || "",
+                    photoUrl: msgData.photoUrl || "",
+                    audioUrl: msgData.audioUrl || ""
+                });
+                hideActionBar();
+            };
+            messageActionBar.appendChild(replyBtn);
+
+            if (msgData.senderId === currentUserId && msgData.text) {
+                const editBtn = document.createElement('button');
+                editBtn.type = 'button';
+                editBtn.className = 'action-text-btn';
+                editBtn.textContent = 'Edit';
+                editBtn.onclick = () => {
+                    setEditTarget({
+                        id: msgData.id,
+                        text: msgData.text || ""
+                    });
+                    hideActionBar();
+                };
+                messageActionBar.appendChild(editBtn);
+            }
+
+            const divider = document.createElement('span');
+            divider.className = 'action-divider';
+            messageActionBar.appendChild(divider);
+
+            const myReactions = Array.isArray(msgData.reactions)
+                ? msgData.reactions.filter((r) => r.startsWith(`${currentUserId}:`)).map((r) => r.split(':')[1])
+                : [];
+
+            reactionOptions.forEach((emoji) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = emoji;
+                if (myReactions.includes(emoji)) btn.classList.add('active');
+                btn.onclick = async () => {
+                    hideActionBar();
+                    await toggleReaction(msgData.id, emoji);
+                };
+                messageActionBar.appendChild(btn);
+            });
+
+            positionActionBar(bubbleEl);
+        }
+
+        function getTimestampMs(raw) {
+            if (!raw) return 0;
+            if (typeof raw.toMillis === 'function') return raw.toMillis();
+            if (typeof raw.seconds === 'number') return raw.seconds * 1000;
+            const parsed = new Date(raw).getTime();
+            return Number.isNaN(parsed) ? 0 : parsed;
+        }
+
+        function sortDocsByCreatedAt(docs) {
+            return [...docs].sort((a, b) => getTimestampMs(a.data().createdAt) - getTimestampMs(b.data().createdAt));
+        }
+
+        function formatTimeLabel(date) {
+            if (!date || Number.isNaN(date.getTime())) return "";
+            return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function formatDividerLabel(date) {
+            if (!date || Number.isNaN(date.getTime())) return "";
+            const day = date.toLocaleDateString([], { weekday: 'short' });
+            const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            return `${day} ${time}`;
+        }
+
+        function renderMessages(docs) {
+            chatMessages.innerHTML = "";
+            if (!docs || docs.length === 0) {
+                const empty = document.createElement('p');
+                empty.className = 'friend-empty';
+                empty.textContent = 'No messages yet. Say hi to start the tunnel.';
+                chatMessages.appendChild(empty);
+                return;
+            }
+
+            let prevMsg = null;
+            let prevDate = null;
+
+            docs.forEach((item) => {
+                const d = item.data();
+                const msgId = item.id;
+                const ms = getTimestampMs(d.createdAt);
+                const msgDate = ms ? new Date(ms) : null;
+
+                if (msgDate && (!prevDate || (msgDate - prevDate) > 20 * 60 * 1000)) {
+                    const divider = document.createElement('div');
+                    divider.className = 'time-divider';
+                    divider.textContent = formatDividerLabel(msgDate);
+                    chatMessages.appendChild(divider);
+                    prevMsg = null;
+                }
+
+                const isSent = d.senderId === currentUserId;
+                const sameSenderAsPrev = prevMsg && prevMsg.senderId === d.senderId;
+
+                if (d.editedAt || d.edited) {
+                    const editedEl = document.createElement('div');
+                    editedEl.className = `edited-tag ${isSent ? 'sent' : 'received'}`;
+                    editedEl.textContent = 'Edited';
+                    chatMessages.appendChild(editedEl);
+                }
+
+                const bubble = document.createElement('div');
+                bubble.className = `message-bubble ${isSent ? 'sent' : 'received'}`;
+                if (sameSenderAsPrev) bubble.classList.add('grouped-prev');
+
+                if (prevMsg && prevMsg.senderId === d.senderId && prevMsg.el) {
+                    prevMsg.el.classList.add('grouped-next');
+                }
+
+                if (!isSent && !sameSenderAsPrev && d.senderName) {
+                    const senderEl = document.createElement('span');
+                    senderEl.className = 'sender-title';
+                    senderEl.textContent = d.senderName;
+                    bubble.appendChild(senderEl);
+                }
+
+                if (d.replyTo && (d.replyTo.text || d.replyTo.photoUrl || d.replyTo.audioUrl)) {
+                    const quote = document.createElement('div');
+                    quote.className = 'message-reply-quote';
+                    const strong = document.createElement('strong');
+                    strong.textContent = d.replyTo.senderName || 'Reply';
+                    const span = document.createElement('span');
+                    span.textContent = d.replyTo.text || (d.replyTo.photoUrl ? 'Photo' : 'Voice message');
+                    quote.append(strong, span);
+                    bubble.appendChild(quote);
+                }
+
+                if (d.text) {
+                    const textEl = document.createElement('div');
+                    textEl.className = 'message-text';
+                    textEl.textContent = d.text;
+                    bubble.appendChild(textEl);
+                }
+
+                if (d.photoUrl) {
+                    const img = document.createElement('img');
+                    img.className = 'message-photo';
+                    img.src = d.photoUrl;
+                    img.alt = 'Shared photo';
+                    img.loading = 'lazy';
+                    bubble.appendChild(img);
+                }
+
+                if (d.audioUrl) {
+                    const audio = document.createElement('audio');
+                    audio.className = 'message-audio';
+                    audio.src = d.audioUrl;
+                    audio.controls = true;
+                    bubble.appendChild(audio);
+                }
+
+                const timeEl = document.createElement('span');
+                timeEl.className = 'msg-time';
+                timeEl.textContent = formatTimeLabel(msgDate);
+                bubble.appendChild(timeEl);
+
+                const reactions = Array.isArray(d.reactions) ? d.reactions : [];
+                if (reactions.length > 0) {
+                    bubble.classList.add('has-reactions');
+                    const counts = new Map();
+                    const userSet = new Set();
+
+                    reactions.forEach((raw) => {
+                        const idx = raw.indexOf(':');
+                        if (idx === -1) return;
+                        const uid = raw.slice(0, idx);
+                        const emoji = raw.slice(idx + 1);
+                        counts.set(emoji, (counts.get(emoji) || 0) + 1);
+                        if (uid === currentUserId) userSet.add(emoji);
+                    });
+
+                    const row = document.createElement('div');
+                    row.className = 'message-reactions';
+                    counts.forEach((count, emoji) => {
+                        const rBtn = document.createElement('button');
+                        rBtn.type = 'button';
+                        rBtn.textContent = `${emoji} ${count}`;
+                        if (userSet.has(emoji)) rBtn.classList.add('active');
+                        rBtn.onclick = (e) => {
+                            e.stopPropagation();
+                            toggleReaction(msgId, emoji);
+                        };
+                        row.appendChild(rBtn);
+                    });
+                    bubble.appendChild(row);
+                }
+
+                /* Messenger-style swipe-to-reply (left on sent, right on received) */
+                let pressTimer = null;
+                let startX = 0;
+                let startY = 0;
+                let swipeTriggered = false;
+                let isDragging = false;
+
+                bubble.addEventListener('pointerdown', (e) => {
+                    if (e.target.closest('button, audio')) return;
+                    startX = e.clientX;
+                    startY = e.clientY;
+                    swipeTriggered = false;
+                    isDragging = true;
+                    bubble.style.transition = 'none';
+                    pressTimer = setTimeout(() => {
+                        if (!swipeTriggered) {
+                            longPressClickUntil = Date.now() + 450;
+                            openActionBarForBubble(bubble, { id: msgId, ...d });
+                        }
+                    }, 420);
+                });
+
+                bubble.addEventListener('pointermove', (e) => {
+                    if (!isDragging) return;
+                    const dx = e.clientX - startX;
+                    const dy = e.clientY - startY;
+                    if (Math.abs(dy) > 14 || Math.abs(dx) > 10) {
+                        clearTimeout(pressTimer);
+                    }
+
+                    const validSwipe = isSent ? dx < -10 : dx > 10;
+                    if (validSwipe && Math.abs(dy) < 28) {
+                        const clamped = isSent
+                            ? Math.max(-56, dx * 0.65)
+                            : Math.min(56, dx * 0.65);
+                        bubble.style.transform = `translateX(${clamped}px)`;
+                        if (Math.abs(clamped) >= 34) {
+                            swipeTriggered = true;
+                            bubble.classList.add('swipe-replying');
+                        } else {
+                            swipeTriggered = false;
+                            bubble.classList.remove('swipe-replying');
+                        }
+                    }
+                });
+
+                const finishPointer = () => {
+                    if (!isDragging) return;
+                    isDragging = false;
+                    clearTimeout(pressTimer);
+                    bubble.style.transition = '';
+                    bubble.style.transform = '';
+                    if (swipeTriggered) {
+                        bubble.classList.remove('swipe-replying');
+                        if (navigator.vibrate) navigator.vibrate(15);
+                        setReplyTarget({
+                            id: msgId,
+                            senderId: d.senderId,
+                            senderName: isSent ? (currentSenderProfile?.senderName || 'You') : (d.senderName || peerName.textContent),
+                            text: d.text || '',
+                            photoUrl: d.photoUrl || '',
+                            audioUrl: d.audioUrl || ''
+                        });
+                        swipeTriggered = false;
+                    }
+                };
+
+                bubble.addEventListener('pointerup', finishPointer);
+                bubble.addEventListener('pointercancel', finishPointer);
+                bubble.addEventListener('pointerleave', finishPointer);
+
+                bubble.addEventListener('click', (e) => {
+                    if (Date.now() < longPressClickUntil || e.target.closest('button, audio')) return;
+                    bubble.classList.toggle('show-time');
+                });
+
+                bubble.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                    openActionBarForBubble(bubble, { id: msgId, ...d });
+                });
+
+                chatMessages.appendChild(bubble);
+                prevMsg = { senderId: d.senderId, el: bubble };
+                prevDate = msgDate;
+            });
+
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        async function loadUnorderedFallback() {
+            if (fallbackLoadedOnce) return;
+            fallbackLoadedOnce = true;
+            try {
+                const snap = await getDocs(collection(db, "chats", chatId, "messages"));
+                renderMessages(sortDocsByCreatedAt(snap.docs));
+            } catch (err) {
+                console.error("Fallback messages fetch error:", err);
+                chatMessages.innerHTML = `<p class="friend-empty">Could not load messages: ${err.code || err.message}</p>`;
+            }
+        }
+
+        function listenMessages() {
+            if (unsubscribeSnapshot) unsubscribeSnapshot();
+            initialSnapshotDone = false;
+            fallbackLoadedOnce = false;
+
+            const messagesRef = collection(db, "chats", chatId, "messages");
+            const q = query(messagesRef, orderBy("createdAt", "asc"));
+
+            unsubscribeSnapshot = onSnapshot(
+                q,
+                async (snap) => {
+                    if (initialSnapshotDone) {
+                        const hasNewIncoming = snap.docChanges().some(
+                            (ch) => ch.type === "added" && ch.doc.data().senderId !== currentUserId
+                        );
+                        if (hasNewIncoming) {
+                            messageSound.play().catch(() => {});
+                        }
+                    }
+                    initialSnapshotDone = true;
+
+                    if (snap.empty && !fallbackLoadedOnce) {
+                        await loadUnorderedFallback();
+                        return;
+                    }
+
+                    renderMessages(sortDocsByCreatedAt(snap.docs));
+                },
+                async (err) => {
+                    console.error("Messages snapshot error:", err);
+                    if (err?.code === "permission-denied") {
+                        chatMessages.innerHTML = `<p class="friend-empty">Permission denied reading messages.</p>`;
+                        return;
+                    }
+                    await loadUnorderedFallback();
+                }
+            );
+        }
+
+        async function sendMessagePayload({ text = "", photoUrl = "", audioUrl = "" }) {
+            if (isSending || isPeerDeleted) return;
+            if (!text && !photoUrl && !audioUrl) return;
+
+            isSending = true;
+            sendBtn.disabled = true;
+
+            try {
+                const payload = {
+                    senderId: currentUserId,
+                    senderName: currentSenderProfile?.senderName || "User",
+                    senderPhoto: currentSenderProfile?.senderPhoto || "",
+                    text,
+                    photoUrl,
+                    audioUrl,
+                    reactions: [],
+                    createdAt: serverTimestamp()
+                };
+
+                if (replyingTo) {
+                    payload.replyTo = {
+                        id: replyingTo.id,
+                        senderName: replyingTo.senderName,
+                        text: replyingTo.text
+                    };
+                }
+
+                await addDoc(collection(db, "chats", chatId, "messages"), payload);
+
+                const previewText = text || (photoUrl ? "📷 Photo" : "🎙️ Voice message");
+                await setDoc(doc(db, "chats", chatId), {
+                    participants: [currentUserId, peerUid],
+                    lastMessage: previewText,
+                    lastMessageAt: serverTimestamp()
+                }, { merge: true });
+
+                clearComposerMode();
+            } finally {
+                isSending = false;
+                sendBtn.disabled = false;
+            }
+        }
+
+        async function saveEditedMessage(newText) {
+            if (!editingMessage || !newText || isSending) return;
+            isSending = true;
+            sendBtn.disabled = true;
+
+            try {
+                const msgRef = doc(db, "chats", chatId, "messages", editingMessage.id);
+                await updateDoc(msgRef, {
+                    text: newText,
+                    edited: true,
+                    editedAt: serverTimestamp()
+                });
+                clearComposerMode();
+            } catch (err) {
+                console.error("Edit message error:", err);
+                alert("Could not edit message.");
+            } finally {
+                isSending = false;
+                sendBtn.disabled = false;
+            }
+        }
+
+        chatForm.onsubmit = async (e) => {
+            e.preventDefault();
+            const text = messageInput.value.trim();
+            if (!text) return;
+            messageInput.value = "";
+
+            if (editingMessage) {
+                await saveEditedMessage(text);
+            } else {
+                await sendMessagePayload({ text });
+            }
+        };
+
+        sharePhotoBtn.onclick = () => photoMessageInput.click();
+
+        photoMessageInput.onchange = async () => {
+            const file = photoMessageInput.files?.[0];
+            photoMessageInput.value = "";
+            if (!file || !currentUserId) return;
+
+            sharePhotoBtn.disabled = true;
+            try {
+                const storageRef = ref(storage, `chatMedia/${chatId}/${currentUserId}_${Date.now()}_${file.name}`);
+                await uploadBytes(storageRef, file);
+                const url = await getDownloadURL(storageRef);
+                await sendMessagePayload({ photoUrl: url });
+            } finally {
+                sharePhotoBtn.disabled = false;
+            }
+        };
+
+        recordVoiceBtn.onclick = async () => {
+            if (mediaRecorder && mediaRecorder.state === "recording") {
+                clearTimeout(voiceRecordingTimer);
+                mediaRecorder.stop();
+                return;
+            }
+
+            try {
+                voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                voiceChunks = [];
+                mediaRecorder = new MediaRecorder(voiceStream);
+                mediaRecorder.ondataavailable = (ev) => {
+                    if (ev.data.size > 0) voiceChunks.push(ev.data);
+                };
+                mediaRecorder.onstop = async () => {
+                    voiceStream?.getTracks().forEach((t) => t.stop());
+                    recordVoiceBtn.textContent = "🎙️";
+                    const blob = new Blob(voiceChunks, { type: "audio/webm" });
+                    if (blob.size < 200) return;
+
+                    recordVoiceBtn.disabled = true;
+                    try {
+                        const storageRef = ref(storage, `chatMedia/${chatId}/${currentUserId}_${Date.now()}.webm`);
+                        await uploadBytes(storageRef, blob);
+                        const url = await getDownloadURL(storageRef);
+                        await sendMessagePayload({ audioUrl: url });
+                    } finally {
+                        recordVoiceBtn.disabled = false;
+                    }
+                };
+
+                mediaRecorder.start();
+                recordVoiceBtn.textContent = "⏹️";
+                voiceRecordingTimer = setTimeout(() => {
+                    if (mediaRecorder?.state === "recording") mediaRecorder.stop();
+                }, 60000);
+            } catch (err) {
+                console.error("Microphone error:", err);
+            }
+        };
 
         async function fetchCurrentUserProfile() {
             try {
@@ -978,661 +1617,147 @@
         async function loadPeerInfo() {
             try {
                 const userSnap = await getDoc(doc(db, "users", peerUid));
-                
                 if (userSnap.exists()) {
                     const data = userSnap.data();
-
                     if (data.deleted === true) {
                         isPeerDeleted = true;
                         peerName.textContent = "Deleted Account";
                         peerAvatar.src = defaultAvatar;
+                        peerStatus.textContent = "Unavailable";
                         modalName.textContent = "Deleted Account";
-                        modalAvatar.src = peerAvatar.src;
+                        modalAvatar.src = defaultAvatar;
                         modalSub.textContent = "This account no longer exists.";
                         viewIdBtn.style.display = "none";
                         return;
                     }
 
                     const name = data.fullName || data.name || "User";
-                    const photo = data.photo || data.photoURL || data.avatar || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%233FA9A9'><circle cx='12' cy='12' r='10'/></svg>";
-                    
+                    const photo = data.photo || data.photoURL || data.avatar || defaultAvatar;
                     peerName.textContent = name;
                     peerAvatar.src = photo;
-
+                    peerStatus.textContent = data.online ? "Online" : "Active";
                     modalName.textContent = name;
                     modalAvatar.src = photo;
-                    modalSub.textContent = data.versityId ? `ID: ${data.versityId}` : `UID: ${peerUid.slice(0, 8)}`;
-                } else {
-                    isPeerDeleted = true;
-                    peerName.textContent = "Deleted Account";
-                    peerAvatar.src = defaultAvatar;
-                    modalName.textContent = "Deleted Account";
-                    modalAvatar.src = peerAvatar.src;
-                    modalSub.textContent = "This account no longer exists.";
-                    viewIdBtn.style.display = "none";
+                    modalSub.textContent = `ID: ${peerUid}`;
                 }
-            } catch (err) {
-                console.error("Peer details fetch error:", err);
+            } catch (e) {
+                console.error("Peer profile fetch error:", e);
             }
         }
 
-        async function listenFriends() {
-            try {
-                const userSnapshot = await getDocs(collection(db, "users"));
-                users = userSnapshot.docs
-                    .filter((userDoc) => userDoc.id !== currentUserId && userDoc.data().deleted !== true)
-                    .map((userDoc) => ({ uid: userDoc.id, profile: userDoc.data() }));
-            } catch (error) {
-                console.error("Could not load users for the conversation list:", error);
-                friendList.innerHTML = '<p class="friend-empty">Could not load people. Please try again.</p>';
-                return;
-            }
-
-            const chatsRef = collection(db, "chats");
-            const friendsQuery = query(chatsRef, where("members", "array-contains", currentUserId));
-            unsubscribeFriends = onSnapshot(friendsQuery, (snapshot) => {
-                const recentChats = snapshot.docs
-                    .map((chatDoc) => ({ id: chatDoc.id, data: chatDoc.data() }))
-                    .filter(({ data }) => Array.isArray(data.members) && data.members.length === 2)
-                    .map(({ id, data }) => ({
-                        uid: data.members.find((memberId) => memberId !== currentUserId),
-                        chatId: id,
-                        lastMessage: data.lastMessage || "Start a conversation",
-                        updatedAt: data.updatedAt?.toMillis?.() || 0
-                    }))
-                    .filter((friend) => friend.uid)
-                    .sort((a, b) => b.updatedAt - a.updatedAt);
-
-                const chatsByUid = new Map(recentChats.map((friend) => [friend.uid, friend]));
-                friends = users.map(({ uid, profile }) => {
-                    const recentChat = chatsByUid.get(uid);
-                    return {
-                        uid,
-                        chatId: recentChat?.chatId || null,
-                        lastMessage: recentChat?.lastMessage || "Start a conversation",
-                        name: profile.fullName || profile.name || profile.displayName || profile.username || `User (${uid.slice(0, 5)})`,
-                        versityId: profile.versityId || profile.studentId || "",
-                        avatar: profile.photo || profile.photoURL || profile.avatar || defaultAvatar,
-                        updatedAt: recentChat?.updatedAt || 0
-                    };
-                }).sort((a, b) => b.updatedAt - a.updatedAt || a.name.localeCompare(b.name));
-                renderFriendList();
-                updateFriendSwitches();
-            }, (error) => {
-                console.error("Conversation listener failed:", error);
-                if (users.length === 0) {
-                    friendList.innerHTML = '<p class="friend-empty">Could not load people. Please try again.</p>';
-                }
-            });
-        }
-
-        function renderFriendList() {
-            const searchTerm = friendSearch.value.trim().toLocaleLowerCase();
-            const matchingFriends = friends.filter((friend) =>
-                `${friend.name} ${friend.versityId} ${friend.lastMessage}`.toLocaleLowerCase().includes(searchTerm)
+        function renderFriendList(filterText = "") {
+            const qText = filterText.trim().toLowerCase();
+            const filtered = friends.filter((f) =>
+                (f.name || "").toLowerCase().includes(qText) || (f.uid || "").toLowerCase().includes(qText)
             );
-            friendList.replaceChildren();
 
-            if (matchingFriends.length === 0) {
-                const message = document.createElement("p");
-                message.className = "friend-empty";
-                message.textContent = friends.length
-                    ? "No people match your search."
-                    : users.length ? "No other users found." : "Loading people...";
-                friendList.appendChild(message);
+            friendList.innerHTML = "";
+            if (filtered.length === 0) {
+                const empty = document.createElement('p');
+                empty.className = 'friend-empty';
+                empty.textContent = 'No conversations found.';
+                friendList.appendChild(empty);
                 return;
             }
 
-            const fragment = document.createDocumentFragment();
-            matchingFriends.forEach((friend) => {
-                const button = document.createElement("button");
-                button.type = "button";
-                button.className = `friend-item${friend.uid === peerUid ? " active" : ""}`;
-                button.setAttribute("aria-current", friend.uid === peerUid ? "page" : "false");
+            filtered.forEach((f) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `friend-item${f.chatId === chatId ? ' active' : ''}`;
 
-                const avatar = document.createElement("img");
-                avatar.className = "friend-avatar";
-                avatar.src = friend.avatar;
-                avatar.alt = "";
-                avatar.loading = "lazy";
-                avatar.addEventListener("error", () => {
-                    avatar.src = defaultAvatar;
-                }, { once: true });
+                const img = document.createElement('img');
+                img.className = 'friend-avatar';
+                img.src = f.photo || defaultAvatar;
+                img.alt = f.name || 'User';
 
-                const copy = document.createElement("span");
-                copy.className = "friend-copy";
-                const name = document.createElement("strong");
-                name.textContent = friend.name;
-                const preview = document.createElement("span");
-                preview.textContent = friend.versityId || friend.lastMessage;
-                copy.append(name, preview);
-                button.append(avatar, copy);
-                button.addEventListener("click", () => openFriend(friend));
-                fragment.appendChild(button);
+                const copy = document.createElement('div');
+                copy.className = 'friend-copy';
+                const strong = document.createElement('strong');
+                strong.textContent = f.name || 'User';
+                const span = document.createElement('span');
+                span.textContent = f.lastMessage || 'Open conversation';
+                copy.append(strong, span);
+
+                btn.append(img, copy);
+                btn.onclick = () => {
+                    window.location.href = `chat.html?chatId=${encodeURIComponent(f.chatId)}&peerUid=${encodeURIComponent(f.uid)}`;
+                };
+                friendList.appendChild(btn);
             });
-            friendList.appendChild(fragment);
         }
 
-        async function openFriend(friend) {
-            let targetChatId = friend.chatId;
-            if (!targetChatId) {
-                targetChatId = currentUserId < friend.uid
-                    ? `${currentUserId}_${friend.uid}`
-                    : `${friend.uid}_${currentUserId}`;
-                try {
-                    await setDoc(doc(db, "chats", targetChatId), {
-                        chatId: targetChatId,
-                        members: [currentUserId, friend.uid],
-                        lastMessage: "",
-                        lastSenderId: "",
-                        isRead: true,
-                        updatedAt: serverTimestamp()
-                    }, { merge: true });
-                } catch (error) {
-                    console.error("Could not start conversation:", error);
-                    alert("Could not start this conversation. Please try again.");
+        function listenFriends() {
+            if (unsubscribeFriends) unsubscribeFriends();
+            const q = query(collection(db, "chats"), where("participants", "array-contains", currentUserId));
+
+            unsubscribeFriends = onSnapshot(
+                q,
+                async (snap) => {
+                    const items = [];
+                    for (const d of snap.docs) {
+                        const data = d.data();
+                        const otherUid = (data.participants || []).find((uid) => uid !== currentUserId);
+                        if (!otherUid) continue;
+
+                        let name = "User";
+                        let photo = defaultAvatar;
+                        try {
+                            const uSnap = await getDoc(doc(db, "users", otherUid));
+                            if (uSnap.exists()) {
+                                const u = uSnap.data();
+                                name = u.fullName || u.name || "User";
+                                photo = u.photo || u.photoURL || u.avatar || defaultAvatar;
+                            }
+                        } catch (_) {}
+
+                        items.push({
+                            chatId: d.id,
+                            uid: otherUid,
+                            name,
+                            photo,
+                            lastMessage: data.lastMessage || "",
+                            updatedAt: getTimestampMs(data.lastMessageAt)
+                        });
+                    }
+
+                    items.sort((a, b) => b.updatedAt - a.updatedAt);
+                    friends = items;
+                    renderFriendList(friendSearch.value);
+                },
+                (err) => {
+                    console.error("Friends snapshot error:", err);
+                }
+            );
+        }
+
+        friendSearch.addEventListener('input', () => renderFriendList(friendSearch.value));
+
+        function switchFriendBy(offset) {
+            if (friends.length < 2) return;
+            const idx = friends.findIndex((f) => f.chatId === chatId);
+            const nextIdx = (idx + offset + friends.length) % friends.length;
+            const target = friends[nextIdx];
+            window.location.href = `chat.html?chatId=${encodeURIComponent(target.chatId)}&peerUid=${encodeURIComponent(target.uid)}`;
+        }
+
+        previousFriend.onclick = () => switchFriendBy(-1);
+        nextFriend.onclick = () => switchFriendBy(1);
+
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                currentUserId = user.uid;
+                if (!chatId || !peerUid) {
+                    window.location.href = "user.html";
                     return;
                 }
-            }
-            window.location.href = `chat.html?chatId=${encodeURIComponent(targetChatId)}&peerUid=${encodeURIComponent(friend.uid)}`;
-        }
-
-        function updateFriendSwitches() {
-            const canSwitch = friends.length > 1;
-            previousFriend.disabled = !canSwitch;
-            nextFriend.disabled = !canSwitch;
-            previousFriend.title = canSwitch ? "Previous conversation" : "No other conversations";
-            nextFriend.title = canSwitch ? "Next conversation" : "No other conversations";
-        }
-
-        function switchFriend(direction) {
-            if (friends.length < 2) return;
-            const currentIndex = friends.findIndex((friend) => friend.uid === peerUid);
-            if (currentIndex < 0) return;
-            const nextIndex = (currentIndex + direction + friends.length) % friends.length;
-            openFriend(friends[nextIndex]);
-        }
-
-        friendSearch.addEventListener("input", renderFriendList);
-        previousFriend.addEventListener("click", () => switchFriend(-1));
-        nextFriend.addEventListener("click", () => switchFriend(1));
-
-        let swipeStart = null;
-        chatMessages.addEventListener("pointerdown", (event) => {
-            if (event.isPrimary && (event.pointerType === "touch" || event.button === 0)) {
-                swipeStart = { x: event.clientX, y: event.clientY };
-                const bubble = event.target.closest(".message-bubble");
-                if (bubble && !event.target.closest("button, audio")) {
-                    clearTimeout(messagePressTimer);
-                    messagePressStart = { x: event.clientX, y: event.clientY };
-                    messagePressTimer = window.setTimeout(() => {
-                        swipeStart = null;
-                        longPressClickUntil = Date.now() + 700;
-                        const rect = bubble.getBoundingClientRect();
-                        showMessageActions(bubble, rect.left + rect.width / 2, rect.top);
-                    }, 520);
-                }
-            }
-        });
-        chatMessages.addEventListener("pointermove", (event) => {
-            if (!messagePressStart) return;
-            if (Math.hypot(event.clientX - messagePressStart.x, event.clientY - messagePressStart.y) > 10) {
-                clearTimeout(messagePressTimer);
-                messagePressStart = null;
-            }
-        });
-        chatMessages.addEventListener("pointerup", (event) => {
-            clearTimeout(messagePressTimer);
-            messagePressStart = null;
-            if (!swipeStart) return;
-            const deltaX = event.clientX - swipeStart.x;
-            const deltaY = event.clientY - swipeStart.y;
-            swipeStart = null;
-            if (Math.abs(deltaX) > 85 && Math.abs(deltaY) < 65 && !window.getSelection()?.toString()) {
-                switchFriend(deltaX < 0 ? 1 : -1);
-            }
-        });
-        chatMessages.addEventListener("pointercancel", () => {
-            clearTimeout(messagePressTimer);
-            messagePressStart = null;
-            swipeStart = null;
-        });
-        chatMessages.addEventListener("contextmenu", (event) => {
-            const bubble = event.target.closest(".message-bubble");
-            if (!bubble) return;
-            event.preventDefault();
-            showMessageActions(bubble, event.clientX, event.clientY);
-        });
-
-        function listenMessages() {
-            updateDoc(doc(db, "chats", chatId), {
-                unreadBy: arrayRemove(currentUserId)
-            }).catch((err) => console.warn("Could not clear unreadBy status:", err));
-
-            const msgsRef = collection(db, "chats", chatId, "messages");
-            const q = query(msgsRef, orderBy("timestamp", "asc"));
-
-            let initialLoad = true;
-
-            unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
-                const shouldStickToBottom = chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 120;
-                snapshot.docChanges().forEach((change) => {
-                    const msg = change.doc.data();
-                    if (
-                        change.type === "added" &&
-                        !initialLoad &&
-                        !change.doc.metadata.hasPendingWrites &&
-                        msg.senderId !== currentUserId
-                    ) {
-                        messageSound.currentTime = 0;
-                        messageSound.play().catch(() => {});
-                    }
-                });
-
-                lastSenderId = null;
-                const fragment = document.createDocumentFragment();
-                snapshot.docs.forEach((messageDoc) => {
-                    fragment.appendChild(renderMessage(messageDoc.data(), messageDoc.id));
-                });
-                chatMessages.replaceChildren(fragment);
-                if (shouldStickToBottom || initialLoad) {
-                    requestAnimationFrame(() => { chatMessages.scrollTop = chatMessages.scrollHeight; });
-                }
-
-                initialLoad = false;
-            });
-        }
-
-        function renderMessage(msg, messageId) {
-            const bubble = document.createElement("div");
-            const isSent = msg.senderId === currentUserId;
-            
-            const sameSender = lastSenderId === msg.senderId;
-            lastSenderId = msg.senderId;
-
-            bubble.className = `message-bubble ${isSent ? 'sent' : 'received'}`;
-            bubble.dataset.messageId = messageId;
-            bubble.dataset.senderId = msg.senderId || "";
-            bubble.dataset.senderName = msg.senderName || (isSent ? "You" : peerName.textContent || "Message");
-
-            if (sameSender) {
-                bubble.style.marginTop = "-6px";
+                await fetchCurrentUserProfile();
+                await loadPeerInfo();
+                listenFriends();
+                listenMessages();
             } else {
-                bubble.style.marginTop = "10px";
-            }
-            
-            const timeStr = msg.timestamp?.toDate 
-                ? new Date(msg.timestamp.toDate()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) 
-                : '';
-
-            const rawReactions = msg.reactions && typeof msg.reactions === "object" ? msg.reactions : {};
-            const reactionsByUser = {};
-            Object.entries(rawReactions).forEach(([key, value]) => {
-                if (typeof value === "string" && reactionOptions.includes(value)) {
-                    reactionsByUser[key] = value;
-                } else if (Array.isArray(value) && reactionOptions.includes(key)) {
-                    value.forEach((uid) => { reactionsByUser[uid] = key; });
-                }
-            });
-            const reactionHTML = reactionOptions.map((emoji) => {
-                const count = Object.values(reactionsByUser).filter((value) => value === emoji).length;
-                if (!count) return "";
-                return `<button type="button" class="${reactionsByUser[currentUserId] === emoji ? "active" : ""}" data-message-id="${escapeHTML(messageId)}" data-reaction="${emoji}" aria-label="React ${emoji}, ${count} reactions">${emoji} ${count}</button>`;
-            }).join("");
-            const messageText = msg.text ?? msg.message ?? msg.content ?? "";
-            if (msg.replyTo && typeof msg.replyTo === "object") {
-                bubble.classList.add("has-reply");
-                const quote = document.createElement("div");
-                quote.className = "message-reply-quote";
-                const quoteSender = document.createElement("strong");
-                quoteSender.textContent = msg.replyTo.senderName || "Reply";
-                const quoteText = document.createElement("span");
-                quoteText.textContent = msg.replyTo.text || "Message";
-                quote.append(quoteSender, quoteText);
-                bubble.appendChild(quote);
-            }
-            if (!isSent && !sameSender && msg.senderName) {
-                const senderTitle = document.createElement("span");
-                senderTitle.className = "sender-title";
-                senderTitle.textContent = String(msg.senderName);
-                bubble.appendChild(senderTitle);
-            }
-            if (messageText !== "") {
-                const textElement = document.createElement("div");
-                textElement.className = "message-text";
-                textElement.textContent = String(messageText);
-                bubble.appendChild(textElement);
-            }
-            if (msg.imageUrl) {
-                const image = document.createElement("img");
-                image.className = "message-photo";
-                image.src = msg.imageUrl;
-                image.alt = "Shared photo";
-                image.loading = "lazy";
-                bubble.appendChild(image);
-            }
-            if (msg.audioUrl) {
-                const audio = document.createElement("audio");
-                audio.className = "message-audio";
-                audio.controls = true;
-                audio.preload = "none";
-                audio.src = msg.audioUrl;
-                audio.appendChild(document.createTextNode("Your browser does not support audio playback."));
-                bubble.appendChild(audio);
-            }
-            if (reactionHTML) {
-                const reactionsElement = document.createElement("div");
-                reactionsElement.className = "message-reactions";
-                reactionsElement.innerHTML = reactionHTML;
-                bubble.appendChild(reactionsElement);
-            }
-            const timeElement = document.createElement("span");
-            timeElement.className = "msg-time";
-            timeElement.textContent = timeStr;
-            bubble.appendChild(timeElement);
-
-            return bubble;
-        }
-
-        function showMessageActions(bubble, x, y) {
-            const messageId = bubble.dataset.messageId;
-            if (!messageId) return;
-
-            activeActionMessage = { messageId, bubble };
-            const existingReaction = bubble.querySelector(".message-reactions .active")?.dataset.reaction;
-            messageActionBar.innerHTML = `
-                <button type="button" class="reply-message-btn" data-message-action="reply">Reply</button>
-                ${reactionOptions.map((emoji) => `<button type="button" class="${existingReaction === emoji ? "active" : ""}" data-message-id="${escapeHTML(messageId)}" data-reaction="${emoji}" aria-label="React with ${emoji}">${emoji}</button>`).join("")}
-            `;
-            messageActionBar.hidden = false;
-            const rect = bubble.getBoundingClientRect();
-            const barRect = messageActionBar.getBoundingClientRect();
-            const left = Math.max(8, Math.min(x - barRect.width / 2, window.innerWidth - barRect.width - 8));
-            const top = rect.top >= barRect.height + 16
-                ? rect.top - barRect.height - 8
-                : Math.min(rect.bottom + 8, window.innerHeight - barRect.height - 8);
-            messageActionBar.style.left = `${left}px`;
-            messageActionBar.style.top = `${Math.max(8, top)}px`;
-            messageActionBar.dataset.messageId = messageId;
-            messageActionBar.dataset.senderId = bubble.dataset.senderId;
-            messageActionBar.dataset.text = bubble.querySelector(".message-text")?.textContent || "";
-            messageActionBar.dataset.senderName = bubble.dataset.senderName;
-        }
-
-        function hideMessageActions() {
-            messageActionBar.hidden = true;
-            activeActionMessage = null;
-        }
-
-        function setReplyTarget(messageId, senderId, senderName, text) {
-            replyingTo = { messageId, senderId, senderName, text };
-            replyPreviewSender.textContent = senderName;
-            replyPreviewText.textContent = text || "Message";
-            replyPreview.classList.add("visible");
-            messageInput.focus();
-        }
-
-        cancelReplyBtn.addEventListener("click", () => {
-            replyingTo = null;
-            replyPreview.classList.remove("visible");
-        });
-
-        messageActionBar.addEventListener("click", (event) => {
-            const replyButton = event.target.closest("[data-message-action='reply']");
-            if (!replyButton || !activeActionMessage) return;
-            const bubble = activeActionMessage.bubble;
-            const senderId = messageActionBar.dataset.senderId;
-            const senderName = messageActionBar.dataset.senderName;
-            const text = messageActionBar.dataset.text
-                || (bubble.querySelector(".message-photo") ? "Photo" : "")
-                || (bubble.querySelector(".message-audio") ? "Voice message" : "")
-                || "Message";
-            setReplyTarget(messageActionBar.dataset.messageId, senderId, senderName, text);
-            hideMessageActions();
-        });
-
-        document.addEventListener("click", (event) => {
-            if (!messageActionBar.contains(event.target) && !event.target.closest(".message-bubble")) {
-                hideMessageActions();
+                window.location.href = "login.html";
             }
         });
-
-        async function sendMediaMessage(file, mediaType) {
-            if (!currentUserId || isPeerDeleted) {
-                if (isPeerDeleted) alert("This account has been deleted.");
-                return;
-            }
-            if (file.size > 12 * 1024 * 1024) {
-                alert("Media files must be 12 MB or smaller.");
-                return;
-            }
-            if (mediaType === "image" && !file.type.startsWith("image/")) {
-                alert("Choose a valid image file.");
-                return;
-            }
-            if (mediaType === "audio" && !file.type.startsWith("audio/")) {
-                alert("The recording format is not supported.");
-                return;
-            }
-
-            isSending = true;
-            sharePhotoBtn.disabled = true;
-            recordVoiceBtn.disabled = true;
-            sendBtn.disabled = true;
-            try {
-                const extension = file.type.split("/")[1]?.split(";")[0] || (mediaType === "image" ? "jpg" : "webm");
-                const fileRef = ref(storage, `chat-media/${chatId}/${currentUserId}/${Date.now()}.${extension}`);
-                await uploadBytes(fileRef, file, { contentType: file.type });
-                const mediaUrl = await getDownloadURL(fileRef);
-                const payload = {
-                    senderId: currentUserId,
-                    timestamp: serverTimestamp(),
-                    ...(mediaType === "image" ? { imageUrl: mediaUrl } : { audioUrl: mediaUrl })
-                };
-                if (currentSenderProfile) {
-                    payload.senderName = currentSenderProfile.senderName;
-                    payload.senderPhoto = currentSenderProfile.senderPhoto;
-                }
-                const preview = mediaType === "image" ? "📷 Photo" : "🎙️ Voice message";
-                await addDoc(collection(db, "chats", chatId, "messages"), payload);
-                await setDoc(doc(db, "chats", chatId), {
-                    members: [currentUserId, peerUid],
-                    lastMessage: preview,
-                    lastSenderId: currentUserId,
-                    unreadBy: [peerUid],
-                    updatedAt: serverTimestamp()
-                }, { merge: true });
-            } catch (error) {
-                console.error(`Could not send ${mediaType} message:`, error);
-                alert(`Could not send ${mediaType} message: ${error.message}`);
-            } finally {
-                isSending = false;
-                sharePhotoBtn.disabled = false;
-                recordVoiceBtn.disabled = false;
-                sendBtn.disabled = false;
-            }
-        }
-
-        sharePhotoBtn.addEventListener("click", () => photoMessageInput.click());
-        photoMessageInput.addEventListener("change", async () => {
-            const photo = photoMessageInput.files?.[0];
-            photoMessageInput.value = "";
-            if (photo) await sendMediaMessage(photo, "image");
-        });
-
-        recordVoiceBtn.addEventListener("click", async () => {
-            if (mediaRecorder && mediaRecorder.state === "recording") {
-                clearTimeout(voiceRecordingTimer);
-                mediaRecorder.stop();
-                recordVoiceBtn.textContent = "⏳";
-                recordVoiceBtn.setAttribute("aria-label", "Sending voice message");
-                return;
-            }
-            if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-                alert("Voice recording is not supported in this browser.");
-                return;
-            }
-            if (isSending) return;
-
-            try {
-                voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                voiceChunks = [];
-                mediaRecorder = new MediaRecorder(voiceStream);
-                mediaRecorder.addEventListener("dataavailable", (event) => {
-                    if (event.data.size) voiceChunks.push(event.data);
-                });
-                mediaRecorder.addEventListener("stop", async () => {
-                    const mimeType = mediaRecorder.mimeType || "audio/webm";
-                    const recording = new Blob(voiceChunks, { type: mimeType });
-                    clearTimeout(voiceRecordingTimer);
-                    voiceStream?.getTracks().forEach((track) => track.stop());
-                    voiceStream = null;
-                    mediaRecorder = null;
-                    voiceChunks = [];
-                    recordVoiceBtn.textContent = "🎙️";
-                    recordVoiceBtn.setAttribute("aria-label", "Record a voice message");
-                    recordVoiceBtn.title = "Record a voice message";
-                    if (discardVoiceOnUnload) return;
-                    if (recording.size) await sendMediaMessage(recording, "audio");
-                }, { once: true });
-                mediaRecorder.start();
-                recordVoiceBtn.textContent = "⏹️";
-                recordVoiceBtn.setAttribute("aria-label", "Stop and send voice message");
-                recordVoiceBtn.title = "Stop and send voice message";
-                voiceRecordingTimer = window.setTimeout(() => {
-                    if (mediaRecorder?.state === "recording") mediaRecorder.stop();
-                }, 120000);
-            } catch (error) {
-                clearTimeout(voiceRecordingTimer);
-                voiceStream?.getTracks().forEach((track) => track.stop());
-                voiceStream = null;
-                console.error("Could not start voice recording:", error);
-                alert(`Could not start voice recording: ${error.message}`);
-            }
-        });
-
-        async function toggleMessageReaction(messageId, reaction) {
-            if (!currentUserId || !messageId || !reactionOptions.includes(reaction)) return;
-            try {
-                const messageRef = doc(db, "chats", chatId, "messages", messageId);
-                await runTransaction(db, async (transaction) => {
-                    const messageSnap = await transaction.get(messageRef);
-                    if (!messageSnap.exists()) return;
-                    const rawReactions = messageSnap.data().reactions || {};
-                    const reactionsByUser = {};
-                    Object.entries(rawReactions).forEach(([key, value]) => {
-                        if (typeof value === "string" && reactionOptions.includes(value)) {
-                            reactionsByUser[key] = value;
-                        } else if (Array.isArray(value) && reactionOptions.includes(key)) {
-                            value.forEach((uid) => { reactionsByUser[uid] = key; });
-                        }
-                    });
-                    if (reactionsByUser[currentUserId] === reaction) {
-                        delete reactionsByUser[currentUserId];
-                    } else {
-                        reactionsByUser[currentUserId] = reaction;
-                    }
-                    transaction.update(messageRef, { reactions: reactionsByUser });
-                });
-            } catch (error) {
-                console.error("Could not update message reaction:", error);
-                alert(`Could not update reaction: ${error.message}`);
-            }
-        }
-
-        chatMessages.addEventListener("click", (event) => {
-            if (Date.now() < longPressClickUntil && event.target.closest(".message-bubble")) {
-                longPressClickUntil = 0;
-                return;
-            }
-            const reactionButton = event.target.closest("[data-message-id][data-reaction]");
-            if (reactionButton) {
-                toggleMessageReaction(reactionButton.dataset.messageId, reactionButton.dataset.reaction);
-                return;
-            }
-            if (event.target.closest(".message-bubble")) hideMessageActions();
-        });
-
-        messageActionBar.addEventListener("click", (event) => {
-            const reactionButton = event.target.closest("[data-message-id][data-reaction]");
-            if (!reactionButton) return;
-            toggleMessageReaction(reactionButton.dataset.messageId, reactionButton.dataset.reaction);
-            hideMessageActions();
-        });
-
-        chatForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-
-            if (isSending) return;
-
-            if (isPeerDeleted) {
-                alert("This account has been deleted.");
-                return;
-            }
-
-            const text = messageInput.value.trim();
-            if (!text || !currentUserId) return;
-
-            isSending = true;
-            sendBtn.disabled = true;
-            messageInput.value = "";
-
-            try {
-                const payload = {
-                    senderId: currentUserId,
-                    text: text,
-                    timestamp: serverTimestamp()
-                };
-
-                if (replyingTo) {
-                    payload.replyTo = { ...replyingTo };
-                }
-
-                if (currentSenderProfile) {
-                    payload.senderName = currentSenderProfile.senderName;
-                    payload.senderPhoto = currentSenderProfile.senderPhoto;
-                }
-
-                await addDoc(collection(db, "chats", chatId, "messages"), payload);
-                replyingTo = null;
-                replyPreview.classList.remove("visible");
-
-                await setDoc(doc(db, "chats", chatId), {
-                    members: [currentUserId, peerUid],
-                    lastMessage: text,
-                    lastSenderId: currentUserId,
-                    unreadBy: [peerUid],
-                    updatedAt: serverTimestamp()
-                }, { merge: true });
-
-            } catch (err) {
-                console.error("Failed to send message:", err);
-            } finally {
-                isSending = false;
-                sendBtn.disabled = false;
-                messageInput.focus();
-            }
-        });
-
-        window.addEventListener("beforeunload", () => {
-            discardVoiceOnUnload = true;
-            clearTimeout(voiceRecordingTimer);
-            if (mediaRecorder?.state === "recording") mediaRecorder.stop();
-            voiceStream?.getTracks().forEach((track) => track.stop());
-            if (unsubscribeSnapshot) {
-                unsubscribeSnapshot();
-            }
-            if (unsubscribeFriends) {
-                unsubscribeFriends();
-            }
-        });
-
-        function escapeHTML(str) {
-            return str.replace(/[&<>'"]/g, 
-                tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
-            );
-        }
     </script>
-<script type="module" src="theme.js"></script>
 </body>
 </html>

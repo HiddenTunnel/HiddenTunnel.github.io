@@ -307,7 +307,9 @@
     async function loadAllPosts() {
       const container = document.getElementById("postsList");
       try {
-        const res = await fetch(`${API_URL}/posts?limit=50`);
+        const res = await fetch(`${API_URL}/posts?limit=50`, {
+          headers: { "Authorization": `Bearer ${await currentUser.getIdToken()}` }
+        });
         const data = await res.json();
         if (!data.success || !data.posts.length) {
           container.innerHTML = "<p>No posts found.</p>";

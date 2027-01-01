@@ -45,7 +45,7 @@ function formatCommentTime(value) {
   return date.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 }
 
-function commentElement(comment, postOwnerUid, currentUser, isModerator) {
+function commentElement(comment, postOwnerUid, currentUser, isModerator, isDeveloper) {
   const wrapper = document.createElement("article");
   wrapper.className = "post-comment";
   wrapper.dataset.commentId = comment.id;
@@ -62,7 +62,7 @@ function commentElement(comment, postOwnerUid, currentUser, isModerator) {
   avatar.setAttribute("aria-hidden", "true");
   const author = document.createElement("strong");
   author.textContent = comment.author_name || "Anonymous";
-  if (currentUser?.uid === developerUid && comment.author_uid) {
+  if (isDeveloper && comment.author_uid) {
     const profileLink = document.createElement("a");
     profileLink.href = `friendsid.html?uid=${encodeURIComponent(comment.author_uid)}`;
     profileLink.textContent = comment.author_name || "View profile";
@@ -79,9 +79,11 @@ function commentElement(comment, postOwnerUid, currentUser, isModerator) {
   body.className = "post-comment-body";
   body.textContent = comment.text || "";
 
-  const canEdit = currentUser?.uid && currentUser.uid === comment.author_uid;
+  const canEdit = currentUser?.uid && (
+    comment.is_author || (isDeveloper && currentUser.uid === comment.author_uid)
+  );
   const canDelete = canEdit || (currentUser?.uid && (
-    currentUser.uid === postOwnerUid || isModerator
+    comment.is_post_owner || currentUser.uid === postOwnerUid || isModerator
   ));
   const actions = document.createElement("div");
   actions.className = "post-comment-actions";
@@ -186,7 +188,8 @@ async function apiRequest(apiUrl, postId, currentUser, route = "", options = {})
 
 async function renderCommentList(panel, state, postOwnerUid, currentUser, developerUid) {
   const list = panel.querySelector("[data-comment-list]");
-  let isModerator = currentUser?.uid === developerUid;
+  const isDeveloper = currentUser?.uid === developerUid;
+  let isModerator = isDeveloper;
   if (currentUser && !isModerator) {
     let check = moderatorChecks.get(currentUser);
     if (!check) {
@@ -203,7 +206,7 @@ async function renderCommentList(panel, state, postOwnerUid, currentUser, develo
   }
   const elements = new Map(state.comments.map((comment) => [
     comment.id,
-    commentElement(comment, postOwnerUid, currentUser, isModerator)
+    commentElement(comment, postOwnerUid, currentUser, isModerator, isDeveloper)
   ]));
   const topLevel = [];
   state.comments.forEach((comment) => {

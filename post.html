@@ -119,7 +119,10 @@
 
     async function loadTimeline() {
       try {
-        const res = await fetch(`${WORKER_URL}?limit=30`);
+        const headers = currentUser
+          ? { "Authorization": `Bearer ${await currentUser.getIdToken()}` }
+          : {};
+        const res = await fetch(`${WORKER_URL}?limit=30`, { headers });
         const data = await res.json();
         if (!res.ok || !data.success) throw new Error(data.error || `HTTP ${res.status}`);
         $("timeline").innerHTML = (data.posts || []).map((p) => {
@@ -140,7 +143,6 @@
         $("timeline").innerHTML = `<p>Failed to load posts: ${esc(err.message)}</p>`;
       }
     }
-    loadTimeline();
     installPostComments($("timeline"), API_URL, () => currentUser, DEVELOPER_UID);
 
     function refresh() {
@@ -154,6 +156,7 @@
     onAuthStateChanged(getAuth(app), (user) => {
       if (!user) return (window.location.href = "login.html");
       currentUser = user;
+      loadTimeline();
       $("authorInput").value ||= user.displayName || "";
       const avatar = user.photoURL || localStorage.getItem("ug_user_avatar_cache");
       if (avatar) $("avatar").src = avatar;
