@@ -182,6 +182,21 @@
             color: #888;
         }
 
+        .settings-status {
+            color: #ffb09c;
+            font-size: 0.82rem;
+        }
+
+        .settings-retry {
+            padding: 8px 14px;
+            border: 1px solid rgba(92, 255, 114, 0.35);
+            border-radius: 999px;
+            color: var(--green);
+            background: transparent;
+            font: inherit;
+            cursor: pointer;
+        }
+
         /* Section Layout */
         .section-title {
             font-size: 0.85rem;
@@ -338,6 +353,8 @@
                 </div>
                 
                 <p id="displaySubtext">...</p>
+                <p class="settings-status" id="settingsStatus" role="status" aria-live="polite"></p>
+                <button class="settings-retry" id="retryLoadBtn" type="button" hidden>Retry loading</button>
             </div>
 
             <!-- Group Members Section -->
@@ -360,9 +377,10 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
         import { 
-            getFirestore, doc, getDoc, updateDoc, arrayRemove, deleteDoc, collection, getDocs 
+            getFirestore, doc, getDoc, updateDoc, arrayRemove, deleteDoc, collection, getDocs
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
         import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+        import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyARFZiBsFAtgKAtWtMnyka52PORQFolijI",
@@ -376,6 +394,7 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         const auth = getAuth(app);
+        const storage = getStorage(app);
 
         const urlParams = new URLSearchParams(window.location.search);
         const peerId = urlParams.get('peerId');
@@ -393,9 +412,24 @@
         const photoBadge = document.getElementById('photoBadge');
         const groupPhotoInput = document.getElementById('groupPhotoInput');
         const groupNameContainer = document.getElementById('groupNameContainer');
+        const settingsStatus = document.getElementById('settingsStatus');
+        const retryLoadBtn = document.getElementById('retryLoadBtn');
 
         let currentUserId = null;
         let isCurrentAdmin = false;
+        let photoUploadInFlight = false;
+
+        function setSettingsStatus(message, retry = false) {
+            settingsStatus.textContent = message;
+            retryLoadBtn.hidden = !retry;
+        }
+
+        retryLoadBtn.addEventListener("click", () => {
+            setSettingsStatus("");
+            displayAvatar.classList.add("skeleton");
+            if (groupId) loadGroupSettings();
+            else if (peerId) loadPersonalChatSettings();
+        });
 
         backBtn.onclick = () => {
             if (groupId) {
@@ -444,6 +478,8 @@
                 }
             } catch (err) {
                 console.error("Error loading peer profile:", err);
+                displayAvatar.classList.remove('skeleton');
+                setSettingsStatus("Could not load this profile. Check your connection and retry.", true);
             }
         }
 
@@ -483,10 +519,24 @@
                         `;
 
                         document.getElementById('saveNameBtn').onclick = async () => {
-                            const newName = document.getElementById('groupNameInput').value.trim();
-                            if (newName) {
+                            const nameInput = document.getElementById('groupNameInput');
+                            const newName = nameInput.value.trim();
+                            const saveButton = document.getElementById('saveNameBtn');
+                            if (!newName || saveButton.disabled) return;
+                            const previousName = nameInput.value;
+                            saveButton.disabled = true;
+                            nameInput.value = newName;
+                            setSettingsStatus("Saving group name…");
+                            try {
                                 await updateDoc(doc(db, "groups", groupId), { groupName: newName });
-                                alert("Group name updated!");
+                                data.groupName = newName;
+                                setSettingsStatus("");
+                            } catch (err) {
+                                console.error("Could not save group name:", err);
+                                nameInput.value = previousName;
+                                setSettingsStatus("Could not save the group name. Please try again.");
+                            } finally {
+                                saveButton.disabled = false;
                             }
                         };
 
@@ -511,6 +561,8 @@
                 }
             } catch (err) {
                 console.error("Error loading group info:", err);
+                displayAvatar.classList.remove('skeleton');
+                setSettingsStatus("Could not load group settings. Check your connection and retry.", true);
             }
         }
 
@@ -518,61 +570,89 @@
             const file = e.target.files[0];
             if (!file || !isCurrentAdmin) return;
 
-            if (file.size > 2 * 1024 * 1024) {
-                alert("File size too large! Please choose an image under 2MB.");
+            if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) {
+                setSettingsStatus("Choose an image smaller than 8 MB.");
                 return;
             }
 
-            const reader = new FileReader();
-            reader.onload = async (event) => {
-                const base64Photo = event.target.result;
-                displayAvatar.src = base64Photo;
+            if (photoUploadInFlight) return;
+            photoUploadInFlight = true;
+            groupPhotoInput.disabled = true;
+            const previousPhoto = displayAvatar.src;
+            const previewUrl = URL.createObjectURL(file);
+            displayAvatar.src = previewUrl;
+            setSettingsStatus("Uploading group photo…");
 
-                try {
-                    await updateDoc(doc(db, "groups", groupId), {
-                        groupPhoto: base64Photo
-                    });
-                    alert("Group photo updated!");
-                } catch (err) {
-                    console.error("Photo update failed:", err);
-                    alert("Failed to update group photo.");
-                }
-            };
-            reader.readAsDataURL(file);
+            try {
+                const compressedPhoto = await compressImage(file);
+                const photoRef = ref(storage, `chatMedia/${groupId}/avatar_${Date.now()}.webp`);
+                await uploadBytes(photoRef, compressedPhoto, { contentType: compressedPhoto.type });
+                const photoUrl = await getDownloadURL(photoRef);
+                await updateDoc(doc(db, "groups", groupId), { groupPhoto: photoUrl });
+                setSettingsStatus("");
+            } catch (err) {
+                console.error("Photo update failed:", err);
+                displayAvatar.src = previousPhoto;
+                setSettingsStatus("Photo upload failed. Choose the image again to retry.");
+            } finally {
+                URL.revokeObjectURL(previewUrl);
+                groupPhotoInput.disabled = false;
+                groupPhotoInput.value = "";
+                photoUploadInFlight = false;
+            }
         });
 
         async function renderMemberList(memberIds, adminId) {
             membersList.innerHTML = "";
 
-            for (const uid of memberIds) {
-                let name = "Member";
-                let photo = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%235CFF72'><path d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z'/></svg>";
-
+            const memberProfiles = await Promise.all(memberIds.map(async (uid) => {
                 try {
                     const uSnap = await getDoc(doc(db, "users", uid));
-                    if (uSnap.exists()) {
-                        const uData = uSnap.data();
-                        name = uData.fullName || uData.name || "Member";
-                        if (uData.photoURL || uData.avatar || uData.photo) photo = uData.photoURL || uData.avatar || uData.photo;
-                    }
-                } catch(e) {}
+                    const data = uSnap.exists() ? uSnap.data() : {};
+                    return {
+                        uid,
+                        name: data.fullName || data.name || "Member",
+                        photo: data.photoURL || data.avatar || data.photo || "assets/svg/user.svg"
+                    };
+                } catch (error) {
+                    console.warn(`Could not load group member ${uid}:`, error);
+                    return { uid, name: "Member", photo: "assets/svg/user.svg" };
+                }
+            }));
 
+            for (const { uid, name, photo } of memberProfiles) {
                 const item = document.createElement("div");
                 item.className = "member-item";
                 
                 const isMemberAdmin = (uid === adminId);
                 const canKick = isCurrentAdmin && !isMemberAdmin;
+                const info = document.createElement("div");
+                info.className = "member-info";
+                const avatar = document.createElement("img");
+                avatar.className = "member-avatar";
+                avatar.src = photo;
+                avatar.alt = "";
+                const details = document.createElement("div");
+                details.className = "member-details";
+                const memberName = document.createElement("h4");
+                memberName.textContent = `${name}${uid === currentUserId ? " (You)" : ""}`;
+                details.appendChild(memberName);
+                info.append(avatar, details);
+                item.appendChild(info);
 
-                item.innerHTML = `
-                    <div class="member-info">
-                        <img class="member-avatar" src="${photo}" alt="Member">
-                        <div class="member-details">
-                            <h4>${escapeHTML(name)} ${uid === currentUserId ? ' (You)' : ''}</h4>
-                        </div>
-                    </div>
-                    ${isMemberAdmin ? `<span class="admin-badge">Admin</span>` : ''}
-                    ${canKick ? `<button class="kick-btn" data-uid="${uid}">Kick</button>` : ''}
-                `;
+                if (isMemberAdmin) {
+                    const badge = document.createElement("span");
+                    badge.className = "admin-badge";
+                    badge.textContent = "Admin";
+                    item.appendChild(badge);
+                }
+                if (canKick) {
+                    const kickButton = document.createElement("button");
+                    kickButton.className = "kick-btn";
+                    kickButton.dataset.uid = uid;
+                    kickButton.textContent = "Kick";
+                    item.appendChild(kickButton);
+                }
 
                 membersList.appendChild(item);
             }
@@ -636,6 +716,29 @@
             return String(str).replace(/[&<>'"]/g, 
                 tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
             );
+        }
+
+        async function compressImage(file) {
+            const imageUrl = URL.createObjectURL(file);
+            try {
+                const image = new Image();
+                image.src = imageUrl;
+                await image.decode();
+
+                const scale = Math.min(1, 1024 / Math.max(image.naturalWidth, image.naturalHeight));
+                const canvas = document.createElement("canvas");
+                canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+                const context = canvas.getContext("2d");
+                if (!context) throw new Error("Image compression is unavailable.");
+                context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+                const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.82));
+                if (!blob) throw new Error("Could not encode the selected image.");
+                return blob;
+            } finally {
+                URL.revokeObjectURL(imageUrl);
+            }
         }
     </script>
 <script type="module" src="theme.js"></script>

@@ -162,6 +162,13 @@ LOGIN CARD COMPONENTS
   transition: all 0.3s var(--transition-smooth);
 }
 
+.login-error {
+  color: #ff9a9a;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  text-align: left;
+}
+
 .btn-google {
   display: flex;
   align-items: center;

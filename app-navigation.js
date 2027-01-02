@@ -28,6 +28,7 @@ if (mobileNavContainer) {
       const activeLink = mobileNavContainer.querySelector(`a[href="${currentPage}"]`);
       activeLink?.classList.add("active");
       activeLink?.setAttribute("aria-current", "page");
+      renderUnreadBadges();
       if (currentPage === "developer.html") {
         const developerLink = mobileNavContainer.querySelector("#devMobileNavItem");
         developerLink?.classList.add("active");
@@ -42,7 +43,10 @@ async function watchDeveloperAccess() {
     const [
       { getApps, initializeApp },
       { getAuth, onAuthStateChanged },
-      { getFirestore, doc, setDoc, deleteDoc, serverTimestamp }
+      {
+        getFirestore, doc, setDoc, deleteDoc, serverTimestamp,
+        collection, query, where, onSnapshot
+      }
     ] = await Promise.all([
       import("https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js"),
       import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js"),
@@ -62,6 +66,87 @@ async function watchDeveloperAccess() {
     const db = getFirestore(app);
     let activeUserId = null;
     let pushToken = null;
+    let stopUnreadChats = null;
+    let stopUnreadGroups = null;
+    let stopFriendRequests = null;
+
+    function renderUnreadBadges() {
+      const badgeDefinitions = [
+        { href: "user.html", count: unreadChatCount + unreadGroupCount, label: "unread conversations" },
+        { href: "notification.html", count: unreadActivityCount, label: "pending requests" }
+      ];
+
+      badgeDefinitions.forEach(({ href, count, label }) => {
+        document.querySelectorAll(`a[href="${href}"]`).forEach((link) => {
+          let badge = link.querySelector(".nav-count-badge");
+          if (!count) {
+            badge?.remove();
+            return;
+          }
+          if (!badge) {
+            badge = document.createElement("span");
+            badge.className = "nav-count-badge";
+            link.appendChild(badge);
+          }
+          badge.textContent = count > 99 ? "99+" : String(count);
+          badge.setAttribute("aria-label", `${count} ${label}`);
+        });
+      });
+    }
+
+    let unreadChatCount = 0;
+    let unreadGroupCount = 0;
+    let unreadActivityCount = 0;
+
+    function stopUnreadListeners() {
+      stopUnreadChats?.();
+      stopUnreadGroups?.();
+      stopFriendRequests?.();
+      stopUnreadChats = null;
+      stopUnreadGroups = null;
+      stopFriendRequests = null;
+      unreadChatCount = 0;
+      unreadGroupCount = 0;
+      unreadActivityCount = 0;
+      renderUnreadBadges();
+    }
+
+    function watchUnreadCounts(uid) {
+      stopUnreadListeners();
+      if (!uid) return;
+
+      stopUnreadChats = onSnapshot(
+        query(collection(db, "chats"), where("members", "array-contains", uid)),
+        (snapshot) => {
+          unreadChatCount = snapshot.docs.filter((chat) => {
+            const unreadBy = chat.data().unreadBy;
+            return unreadBy === uid || (Array.isArray(unreadBy) && unreadBy.includes(uid));
+          }).length;
+          renderUnreadBadges();
+        },
+        (error) => console.error("Could not load unread chat count:", error)
+      );
+
+      stopUnreadGroups = onSnapshot(
+        query(collection(db, "groups"), where("members", "array-contains", uid)),
+        (snapshot) => {
+          unreadGroupCount = snapshot.docs.filter((group) =>
+            Array.isArray(group.data().unreadBy) && group.data().unreadBy.includes(uid)
+          ).length;
+          renderUnreadBadges();
+        },
+        (error) => console.error("Could not load unread group count:", error)
+      );
+
+      stopFriendRequests = onSnapshot(
+        query(collection(db, "friendRequests"), where("to", "==", uid)),
+        (snapshot) => {
+          unreadActivityCount = snapshot.size;
+          renderUnreadBadges();
+        },
+        (error) => console.error("Could not load pending request count:", error)
+      );
+    }
 
     async function savePushToken(uid, token) {
       const previousUid = localStorage.getItem("ug_fcm_uid");
@@ -125,6 +210,7 @@ async function watchDeveloperAccess() {
 
     onAuthStateChanged(auth, (user) => {
       activeUserId = user?.uid || null;
+      watchUnreadCounts(activeUserId || localStorage.getItem("ug_current_user_id"));
       if (activeUserId && window.NativeAuth?.getFcmToken) {
         window.NativeAuth.getFcmToken();
       }
@@ -146,6 +232,25 @@ async function watchDeveloperAccess() {
 }
 
 watchDeveloperAccess();
+
+const prefetchedPages = new Set();
+function prefetchNavigationTarget(event) {
+  const link = event.target.closest("a[href]");
+  if (!link || link.target || link.hasAttribute("download")) return;
+
+  const target = new URL(link.href, window.location.href);
+  if (target.origin !== window.location.origin || !/\.html$/i.test(target.pathname)) return;
+  if (target.href === window.location.href || prefetchedPages.has(target.href)) return;
+
+  prefetchedPages.add(target.href);
+  const prefetch = document.createElement("link");
+  prefetch.rel = "prefetch";
+  prefetch.href = target.href;
+  document.head.appendChild(prefetch);
+}
+
+document.addEventListener("pointerover", prefetchNavigationTarget, { passive: true });
+document.addEventListener("focusin", prefetchNavigationTarget);
 
 let lastScrollY = window.scrollY;
 let ticking = false;

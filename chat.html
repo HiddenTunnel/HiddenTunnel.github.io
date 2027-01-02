@@ -144,6 +144,8 @@
             flex: 1;
             min-height: 0;
             overflow-y: auto;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
             padding: 14px clamp(12px, 2vw, 24px);
             display: flex;
             flex-direction: column;
@@ -152,6 +154,10 @@
             overscroll-behavior: contain;
             touch-action: pan-y;
             -webkit-overflow-scrolling: touch;
+        }
+
+        .chat-messages::-webkit-scrollbar {
+            display: none;
         }
 
         .time-divider {
@@ -174,13 +180,8 @@
             user-select: none;
         }
 
-        .edited-tag.sent {
-            align-self: flex-end;
-        }
-
-        .edited-tag.received {
-            align-self: flex-start;
-        }
+        .edited-tag.sent { align-self: flex-end; }
+        .edited-tag.received { align-self: flex-start; }
 
         .message-bubble {
             width: fit-content;
@@ -197,27 +198,12 @@
             -webkit-user-select: none;
         }
 
-        .message-bubble.has-reactions {
-            margin-bottom: 16px;
-        }
+        .message-bubble.has-reactions { margin-bottom: 16px; }
+        .message-bubble.grouped-next.sent { border-bottom-right-radius: 6px; }
+        .message-bubble.grouped-next.received { border-bottom-left-radius: 6px; }
+        .message-bubble.grouped-prev.sent { border-top-right-radius: 8px; }
+        .message-bubble.grouped-prev.received { border-top-left-radius: 8px; }
 
-        .message-bubble.grouped-next.sent {
-            border-bottom-right-radius: 6px;
-        }
-
-        .message-bubble.grouped-next.received {
-            border-bottom-left-radius: 6px;
-        }
-
-        .message-bubble.grouped-prev.sent {
-            border-top-right-radius: 8px;
-        }
-
-        .message-bubble.grouped-prev.received {
-            border-top-left-radius: 8px;
-        }
-
-        /* Swipe-to-reply icon indicator */
         .message-bubble::before {
             content: "↩";
             position: absolute;
@@ -237,23 +223,11 @@
             pointer-events: none;
         }
 
-        .message-bubble.sent::before {
-            right: -36px;
-        }
+        .message-bubble.sent::before { right: -36px; }
+        .message-bubble.received::before { left: -36px; }
+        .message-bubble.swipe-replying::before { opacity: 1; transform: translateY(-50%) scale(1); }
 
-        .message-bubble.received::before {
-            left: -36px;
-        }
-
-        .message-bubble.swipe-replying::before {
-            opacity: 1;
-            transform: translateY(-50%) scale(1);
-        }
-
-        .message-text {
-            white-space: pre-wrap;
-            overflow-wrap: anywhere;
-        }
+        .message-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 
         .message-reply-quote {
             margin-bottom: 5px;
@@ -273,10 +247,7 @@
             white-space: nowrap;
         }
 
-        .message-reply-quote strong {
-            margin-bottom: 1px;
-            font-size: .7rem;
-        }
+        .message-reply-quote strong { margin-bottom: 1px; font-size: .7rem; }
 
         @keyframes message-in {
             from { opacity: 0; transform: translateY(7px) scale(.98); }
@@ -291,13 +262,6 @@
         @keyframes fadeIn {
             from { opacity: 0; }
             to { opacity: 1; }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            .message-bubble, .reply-preview, .send-btn {
-                animation-duration: .01ms !important;
-                transition-duration: .01ms !important;
-            }
         }
 
         .message-bubble.sent {
@@ -332,9 +296,7 @@
         }
 
         .message-bubble.show-time .msg-time,
-        .message-bubble:hover .msg-time {
-            display: block;
-        }
+        .message-bubble:hover .msg-time { display: block; }
 
         .message-photo {
             display: block;
@@ -343,6 +305,7 @@
             margin-top: 6px;
             border-radius: 12px;
             object-fit: contain;
+            background: #050505;
         }
 
         .message-audio {
@@ -352,7 +315,6 @@
             margin-top: 6px;
         }
 
-        /* Solid, crisp corner reaction pills (no transparency bleed) */
         .message-reactions {
             position: absolute;
             bottom: -13px;
@@ -362,13 +324,8 @@
             z-index: 3;
         }
 
-        .message-bubble.sent .message-reactions {
-            right: 8px;
-        }
-
-        .message-bubble.received .message-reactions {
-            left: 8px;
-        }
+        .message-bubble.sent .message-reactions { right: 8px; }
+        .message-bubble.received .message-reactions { left: 8px; }
 
         .message-reactions button {
             min-width: 28px;
@@ -388,14 +345,11 @@
             gap: 3px;
             cursor: pointer;
             box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
-            opacity: 1;
         }
 
         .message-reactions button.active {
             background: #123333;
-            border-color: #080808;
             box-shadow: 0 0 0 1px var(--green), 0 2px 6px rgba(0, 0, 0, 0.7);
-            color: #ffffff;
         }
 
         .message-action-bar {
@@ -411,9 +365,7 @@
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
         }
 
-        .message-action-bar[hidden] {
-            display: none;
-        }
+        .message-action-bar[hidden] { display: none; }
 
         .message-action-bar button {
             display: grid;
@@ -431,9 +383,7 @@
         }
 
         .message-action-bar button:hover,
-        .message-action-bar button.active {
-            background: rgba(63, 169, 169, 0.25);
-        }
+        .message-action-bar button.active { background: rgba(63, 169, 169, 0.25); }
 
         .message-action-bar .action-text-btn {
             min-width: 48px;
@@ -450,12 +400,6 @@
             margin: 0 3px;
         }
 
-        .message-action-bar button:focus-visible,
-        .message-reactions button:focus-visible {
-            outline: 2px solid var(--green);
-            outline-offset: 2px;
-        }
-
         .reply-preview {
             display: none;
             align-items: center;
@@ -468,37 +412,14 @@
             background: #141919;
         }
 
-        .reply-preview.edit-mode {
-            border-left-color: var(--orange);
-        }
+        .reply-preview.edit-mode { border-left-color: var(--orange); }
+        .reply-preview.visible { display: flex; animation: reply-preview-in 160ms ease-out both; }
 
-        .reply-preview.visible {
-            display: flex;
-            animation: reply-preview-in 160ms ease-out both;
-        }
-
-        .reply-preview-copy {
-            min-width: 0;
-            color: #aaa;
-            font-size: .76rem;
-        }
-
+        .reply-preview-copy { min-width: 0; color: #aaa; font-size: .76rem; }
         .reply-preview-copy strong,
-        .reply-preview-copy span {
-            display: block;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        .reply-preview-copy strong {
-            margin-bottom: 2px;
-            color: var(--green);
-        }
-
-        .reply-preview.edit-mode .reply-preview-copy strong {
-            color: var(--orange);
-        }
+        .reply-preview-copy span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .reply-preview-copy strong { margin-bottom: 2px; color: var(--green); }
+        .reply-preview.edit-mode .reply-preview-copy strong { color: var(--orange); }
 
         .reply-preview button {
             flex: 0 0 28px;
@@ -520,11 +441,27 @@
             padding-bottom: calc(10px + env(safe-area-inset-bottom));
         }
 
-        .chat-input-form {
-            display: flex;
-            gap: 10px;
-            align-items: center;
+        .chat-status { margin: 0 12px 8px; color: #ffb09c; font-size: 0.82rem; }
+        .chat-status button {
+            margin-left: 8px;
+            border: 0;
+            color: #fff;
+            background: transparent;
+            font: inherit;
+            font-weight: 700;
+            text-decoration: underline;
+            cursor: pointer;
         }
+
+        .chat-upload-progress {
+            display: block;
+            width: calc(100% - 24px);
+            height: 4px;
+            margin: 0 12px 8px;
+            accent-color: var(--green);
+        }
+
+        .chat-input-form { display: flex; gap: 10px; align-items: center; }
 
         .chat-input-form input {
             flex: 1;
@@ -556,14 +493,8 @@
             cursor: pointer;
         }
 
-        .chat-media-btn:disabled {
-            opacity: .5;
-            cursor: wait;
-        }
-
-        .chat-media-input {
-            display: none;
-        }
+        .chat-media-btn:disabled { opacity: .5; cursor: wait; }
+        .chat-media-input { display: none; }
 
         .send-btn {
             background: var(--green);
@@ -579,24 +510,10 @@
             transition: transform 0.2s ease, background-color 0.2s ease;
         }
 
-        .send-btn.edit-mode {
-            background: var(--orange);
-        }
-
-        .send-btn:active {
-            transform: scale(0.92);
-        }
-
-        .send-btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-
-        .send-btn svg {
-            width: 19px;
-            height: 19px;
-            fill: #000;
-        }
+        .send-btn.edit-mode { background: var(--orange); }
+        .send-btn:active { transform: scale(0.92); }
+        .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .send-btn svg { width: 19px; height: 19px; fill: #000; }
 
         .profile-modal-overlay {
             position: fixed;
@@ -648,19 +565,8 @@
             margin-bottom: 12px;
         }
 
-        .modal-name {
-            font-size: 1.1rem;
-            font-weight: 600;
-            color: #fff;
-            margin-bottom: 4px;
-        }
-
-        .modal-sub {
-            font-size: 0.78rem;
-            color: #888;
-            margin-bottom: 20px;
-            word-break: break-all;
-        }
+        .modal-name { font-size: 1.1rem; font-weight: 600; color: #fff; margin-bottom: 4px; }
+        .modal-sub { font-size: 0.78rem; color: #888; margin-bottom: 20px; word-break: break-all; }
 
         .modal-action-btn {
             width: 100%;
@@ -678,22 +584,9 @@
             gap: 8px;
         }
 
-        .friend-list-heading {
-            padding: 22px 18px 14px;
-            border-bottom: 1px solid var(--border);
-        }
-
-        .friend-list-heading h2 {
-            color: #fff;
-            font-size: 1.05rem;
-            letter-spacing: 0.02em;
-        }
-
-        .friend-list-heading p {
-            margin-top: 4px;
-            color: #858585;
-            font-size: 0.78rem;
-        }
+        .friend-list-heading { padding: 22px 18px 14px; border-bottom: 1px solid var(--border); }
+        .friend-list-heading h2 { color: #fff; font-size: 1.05rem; letter-spacing: 0.02em; }
+        .friend-list-heading p { margin-top: 4px; color: #858585; font-size: 0.78rem; }
 
         .friend-search {
             width: calc(100% - 28px);
@@ -707,17 +600,8 @@
             font: inherit;
         }
 
-        .friend-search:focus {
-            border-color: var(--green);
-        }
-
-        .friend-list {
-            flex: 1;
-            min-height: 0;
-            overflow-y: auto;
-            padding: 0 8px 12px;
-            overscroll-behavior: contain;
-        }
+        .friend-search:focus { border-color: var(--green); }
+        .friend-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 12px; overscroll-behavior: contain; }
 
         .friend-item {
             display: flex;
@@ -736,13 +620,8 @@
         }
 
         .friend-item:hover,
-        .friend-item.active {
-            background: rgba(63, 169, 169, 0.13);
-        }
-
-        .friend-item.active {
-            box-shadow: inset 2px 0 var(--green);
-        }
+        .friend-item.active { background: rgba(63, 169, 169, 0.13); }
+        .friend-item.active { box-shadow: inset 2px 0 var(--green); }
 
         .friend-avatar {
             width: 40px;
@@ -753,35 +632,12 @@
             background: #181818;
         }
 
-        .friend-copy {
-            min-width: 0;
-        }
-
+        .friend-copy { min-width: 0; }
         .friend-copy strong,
-        .friend-copy span {
-            display: block;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        .friend-copy strong {
-            font-size: 0.88rem;
-            font-weight: 600;
-        }
-
-        .friend-copy span {
-            margin-top: 3px;
-            color: #858585;
-            font-size: 0.75rem;
-        }
-
-        .friend-empty {
-            padding: 14px 10px;
-            color: #858585;
-            font-size: 0.82rem;
-            line-height: 1.45;
-        }
+        .friend-copy span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .friend-copy strong { font-size: 0.88rem; font-weight: 600; }
+        .friend-copy span { margin-top: 3px; color: #858585; font-size: 0.75rem; }
+        .friend-empty { padding: 14px 10px; color: #858585; font-size: 0.82rem; line-height: 1.45; }
 
         .friend-switch {
             display: none;
@@ -807,7 +663,6 @@
                 border-radius: 18px;
                 box-shadow: 0 24px 80px rgba(0, 0, 0, 0.48);
             }
-
             .friends-sidebar {
                 width: 300px;
                 flex: 0 0 300px;
@@ -816,41 +671,19 @@
                 background: #090909;
                 border-right: 1px solid var(--border);
             }
-
-            .friend-switch {
-                display: inline-flex;
-            }
-
-            .peer-info h3 {
-                max-width: min(36vw, 360px);
-            }
+            .friend-switch { display: inline-flex; }
+            .peer-info h3 { max-width: min(36vw, 360px); }
         }
 
         @media (max-width: 768px) {
-            .message-bubble {
-                max-width: 82%;
-            }
-
-            .peer-info h3 {
-                max-width: calc(100vw - 130px);
-            }
+            .message-bubble { max-width: 82%; }
+            .peer-info h3 { max-width: calc(100vw - 130px); }
         }
 
         @media (max-width: 380px) {
-            .chat-input-wrapper {
-                padding-inline: 8px;
-            }
-
-            .chat-input-form {
-                gap: 6px;
-            }
-
-            .chat-media-btn,
-            .send-btn {
-                flex-basis: 36px;
-                width: 36px;
-                height: 36px;
-            }
+            .chat-input-wrapper { padding-inline: 8px; }
+            .chat-input-form { gap: 6px; }
+            .chat-media-btn, .send-btn { flex-basis: 36px; width: 36px; height: 36px; }
         }
     </style>
 </head>
@@ -894,6 +727,12 @@
 
             <div class="chat-input-wrapper">
                 <input type="file" id="photoMessageInput" class="chat-media-input" accept="image/*">
+                <div class="chat-status" id="chatStatus" role="status" aria-live="polite" hidden>
+                    <span id="chatStatusText"></span>
+                    <button id="cancelPhotoUploadBtn" type="button" hidden>Cancel</button>
+                    <button id="retryPhotoUploadBtn" type="button" hidden>Retry</button>
+                </div>
+                <progress class="chat-upload-progress" id="chatUploadProgress" max="100" value="0" hidden></progress>
                 <div class="reply-preview" id="replyPreview">
                     <div class="reply-preview-copy">
                         <strong id="replyPreviewSender"></strong>
@@ -935,21 +774,21 @@
         import {
             getFirestore,
             collection,
-            getDocs,
             addDoc,
             query,
-            orderBy,
             onSnapshot,
             serverTimestamp,
             doc,
             getDoc,
             setDoc,
             updateDoc,
+            arrayRemove,
+            deleteField,
             runTransaction,
             where
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
         import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-        import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+        import { getStorage, ref, uploadBytes, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
         const messageSound = new Audio("assets/sounds/notification.mp3");
         messageSound.preload = "auto";
@@ -977,6 +816,11 @@
         const chatForm = document.getElementById('chatForm');
         const messageInput = document.getElementById('messageInput');
         const sendBtn = document.getElementById('sendBtn');
+        const chatStatus = document.getElementById('chatStatus');
+        const chatStatusText = document.getElementById('chatStatusText');
+        const cancelPhotoUploadBtn = document.getElementById('cancelPhotoUploadBtn');
+        const retryPhotoUploadBtn = document.getElementById('retryPhotoUploadBtn');
+        const chatUploadProgress = document.getElementById('chatUploadProgress');
         const sharePhotoBtn = document.getElementById('sharePhotoBtn');
         const photoMessageInput = document.getElementById('photoMessageInput');
         const recordVoiceBtn = document.getElementById('recordVoiceBtn');
@@ -1018,7 +862,11 @@
         let editingMessage = null;
         let longPressClickUntil = 0;
         let initialSnapshotDone = false;
-        let fallbackLoadedOnce = false;
+        let activePhotoUpload = null;
+        let lastPhotoFile = null;
+
+        // Persistent message cache so old messages never disappear
+        const messagesById = new Map();
 
         const reactionOptions = ["👍", "❤️", "😂", "😮", "🔥"];
 
@@ -1026,12 +874,20 @@
         peerInfoTrigger.onclick = () => { profileModal.style.display = "flex"; };
         closeModalBtn.onclick = () => { profileModal.style.display = "none"; };
         profileModal.onclick = (e) => { if (e.target === profileModal) profileModal.style.display = "none"; };
-        viewIdBtn.onclick = () => { if (peerUid) window.location.href = `friendsid.html?uid=${peerUid}`; };
+        viewIdBtn.onclick = () => { if (peerUid) window.location.href = `friendsid.html?uid=${encodeURIComponent(peerUid)}`; };
 
-        function hideActionBar() {
-            messageActionBar.hidden = true;
+        function hideActionBar() { messageActionBar.hidden = true; }
+
+        function showChatStatus(message = "", { canCancel = false, canRetry = false } = {}) {
+            chatStatusText.textContent = message;
+            chatStatus.hidden = !message;
+            cancelPhotoUploadBtn.hidden = !canCancel;
+            retryPhotoUploadBtn.hidden = !canRetry;
         }
 
+        messageInput.addEventListener("input", () => {
+            if (!activePhotoUpload) showChatStatus();
+        });
         chatMessages.addEventListener('scroll', hideActionBar, { passive: true });
         document.addEventListener('click', (e) => {
             if (!messageActionBar.hidden && !messageActionBar.contains(e.target) && !e.target.closest('.message-bubble')) {
@@ -1143,10 +999,7 @@
                 editBtn.className = 'action-text-btn';
                 editBtn.textContent = 'Edit';
                 editBtn.onclick = () => {
-                    setEditTarget({
-                        id: msgData.id,
-                        text: msgData.text || ""
-                    });
+                    setEditTarget({ id: msgData.id, text: msgData.text || "" });
                     hideActionBar();
                 };
                 messageActionBar.appendChild(editBtn);
@@ -1175,16 +1028,13 @@
             positionActionBar(bubbleEl);
         }
 
-        function getTimestampMs(raw) {
-            if (!raw) return 0;
+        function getTimestampMs(raw, fallback = 0) {
+            if (!raw) return fallback;
             if (typeof raw.toMillis === 'function') return raw.toMillis();
             if (typeof raw.seconds === 'number') return raw.seconds * 1000;
+            if (typeof raw === 'number') return raw;
             const parsed = new Date(raw).getTime();
-            return Number.isNaN(parsed) ? 0 : parsed;
-        }
-
-        function sortDocsByCreatedAt(docs) {
-            return [...docs].sort((a, b) => getTimestampMs(a.data().createdAt) - getTimestampMs(b.data().createdAt));
+            return Number.isNaN(parsed) ? fallback : parsed;
         }
 
         function formatTimeLabel(date) {
@@ -1199,9 +1049,19 @@
             return `${day} ${time}`;
         }
 
-        function renderMessages(docs) {
+        function renderAllCachedMessages() {
+            const items = [...messagesById.values()].sort((a, b) => {
+                const ta = getTimestampMs(a.data.createdAt, a.data.clientCreatedAt || 0);
+                const tb = getTimestampMs(b.data.createdAt, b.data.clientCreatedAt || 0);
+                return ta - tb;
+            });
+
+            const distanceFromBottom = chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight;
+            const wasNearBottom = distanceFromBottom < 120 || !initialSnapshotDone;
+            const previousScrollTop = chatMessages.scrollTop;
+
             chatMessages.innerHTML = "";
-            if (!docs || docs.length === 0) {
+            if (items.length === 0) {
                 const empty = document.createElement('p');
                 empty.className = 'friend-empty';
                 empty.textContent = 'No messages yet. Say hi to start the tunnel.';
@@ -1212,10 +1072,8 @@
             let prevMsg = null;
             let prevDate = null;
 
-            docs.forEach((item) => {
-                const d = item.data();
-                const msgId = item.id;
-                const ms = getTimestampMs(d.createdAt);
+            items.forEach(({ id: msgId, data: d }) => {
+                const ms = getTimestampMs(d.createdAt, d.clientCreatedAt || 0);
                 const msgDate = ms ? new Date(ms) : null;
 
                 if (msgDate && (!prevDate || (msgDate - prevDate) > 20 * 60 * 1000)) {
@@ -1239,7 +1097,6 @@
                 const bubble = document.createElement('div');
                 bubble.className = `message-bubble ${isSent ? 'sent' : 'received'}`;
                 if (sameSenderAsPrev) bubble.classList.add('grouped-prev');
-
                 if (prevMsg && prevMsg.senderId === d.senderId && prevMsg.el) {
                     prevMsg.el.classList.add('grouped-next');
                 }
@@ -1322,13 +1179,7 @@
                     bubble.appendChild(row);
                 }
 
-                /* Messenger-style swipe-to-reply (left on sent, right on received) */
-                let pressTimer = null;
-                let startX = 0;
-                let startY = 0;
-                let swipeTriggered = false;
-                let isDragging = false;
-
+                let pressTimer = null, startX = 0, startY = 0, swipeTriggered = false, isDragging = false;
                 bubble.addEventListener('pointerdown', (e) => {
                     if (e.target.closest('button, audio')) return;
                     startX = e.clientX;
@@ -1348,15 +1199,11 @@
                     if (!isDragging) return;
                     const dx = e.clientX - startX;
                     const dy = e.clientY - startY;
-                    if (Math.abs(dy) > 14 || Math.abs(dx) > 10) {
-                        clearTimeout(pressTimer);
-                    }
+                    if (Math.abs(dy) > 14 || Math.abs(dx) > 10) clearTimeout(pressTimer);
 
                     const validSwipe = isSent ? dx < -10 : dx > 10;
                     if (validSwipe && Math.abs(dy) < 28) {
-                        const clamped = isSent
-                            ? Math.max(-56, dx * 0.65)
-                            : Math.min(56, dx * 0.65);
+                        const clamped = isSent ? Math.max(-56, dx * 0.65) : Math.min(56, dx * 0.65);
                         bubble.style.transform = `translateX(${clamped}px)`;
                         if (Math.abs(clamped) >= 34) {
                             swipeTriggered = true;
@@ -1408,56 +1255,46 @@
                 prevDate = msgDate;
             });
 
-            chatMessages.scrollTop = chatMessages.scrollHeight;
-        }
-
-        async function loadUnorderedFallback() {
-            if (fallbackLoadedOnce) return;
-            fallbackLoadedOnce = true;
-            try {
-                const snap = await getDocs(collection(db, "chats", chatId, "messages"));
-                renderMessages(sortDocsByCreatedAt(snap.docs));
-            } catch (err) {
-                console.error("Fallback messages fetch error:", err);
-                chatMessages.innerHTML = `<p class="friend-empty">Could not load messages: ${err.code || err.message}</p>`;
-            }
+            chatMessages.scrollTop = wasNearBottom ? chatMessages.scrollHeight : previousScrollTop;
         }
 
         function listenMessages() {
             if (unsubscribeSnapshot) unsubscribeSnapshot();
+            messagesById.clear();
             initialSnapshotDone = false;
-            fallbackLoadedOnce = false;
 
             const messagesRef = collection(db, "chats", chatId, "messages");
-            const q = query(messagesRef, orderBy("createdAt", "asc"));
 
             unsubscribeSnapshot = onSnapshot(
-                q,
-                async (snap) => {
-                    if (initialSnapshotDone) {
-                        const hasNewIncoming = snap.docChanges().some(
-                            (ch) => ch.type === "added" && ch.doc.data().senderId !== currentUserId
-                        );
-                        if (hasNewIncoming) {
-                            messageSound.play().catch(() => {});
+                messagesRef,
+                (snap) => {
+                    let hasNewIncoming = false;
+
+                    snap.docChanges().forEach((change) => {
+                        if (change.type === "removed") {
+                            messagesById.delete(change.doc.id);
+                        } else {
+                            messagesById.set(change.doc.id, {
+                                id: change.doc.id,
+                                data: change.doc.data()
+                            });
+                            if (
+                                initialSnapshotDone &&
+                                change.type === "added" &&
+                                change.doc.data().senderId !== currentUserId
+                            ) {
+                                hasNewIncoming = true;
+                            }
                         }
-                    }
+                    });
+
+                    if (hasNewIncoming) messageSound.play().catch(() => {});
+                    renderAllCachedMessages();
                     initialSnapshotDone = true;
-
-                    if (snap.empty && !fallbackLoadedOnce) {
-                        await loadUnorderedFallback();
-                        return;
-                    }
-
-                    renderMessages(sortDocsByCreatedAt(snap.docs));
                 },
-                async (err) => {
+                (err) => {
                     console.error("Messages snapshot error:", err);
-                    if (err?.code === "permission-denied") {
-                        chatMessages.innerHTML = `<p class="friend-empty">Permission denied reading messages.</p>`;
-                        return;
-                    }
-                    await loadUnorderedFallback();
+                    showChatStatus(`Could not sync messages (${err.code || err.message}).`);
                 }
             );
         }
@@ -1478,6 +1315,7 @@
                     photoUrl,
                     audioUrl,
                     reactions: [],
+                    clientCreatedAt: Date.now(),
                     createdAt: serverTimestamp()
                 };
 
@@ -1485,20 +1323,31 @@
                     payload.replyTo = {
                         id: replyingTo.id,
                         senderName: replyingTo.senderName,
-                        text: replyingTo.text
+                        text: replyingTo.text || ""
                     };
                 }
 
+                const previewText = text || (photoUrl ? "📷 Photo" : "🎙️ Voice message");
                 await addDoc(collection(db, "chats", chatId, "messages"), payload);
 
-                const previewText = text || (photoUrl ? "📷 Photo" : "🎙️ Voice message");
-                await setDoc(doc(db, "chats", chatId), {
-                    participants: [currentUserId, peerUid],
-                    lastMessage: previewText,
-                    lastMessageAt: serverTimestamp()
-                }, { merge: true });
+                let previewFailed = false;
+                try {
+                    await setDoc(doc(db, "chats", chatId), {
+                        participants: [currentUserId, peerUid],
+                        members: [currentUserId, peerUid],
+                        lastSenderId: currentUserId,
+                        lastMessage: previewText,
+                        lastMessageAt: serverTimestamp(),
+                        updatedAt: serverTimestamp(),
+                        unreadBy: [peerUid]
+                    }, { merge: true });
+                } catch (error) {
+                    previewFailed = true;
+                    console.error("Conversation preview update failed:", error);
+                }
 
                 clearComposerMode();
+                showChatStatus(previewFailed ? "Message sent, but the conversation preview couldn't update." : "");
             } finally {
                 isSending = false;
                 sendBtn.disabled = false;
@@ -1506,7 +1355,7 @@
         }
 
         async function saveEditedMessage(newText) {
-            if (!editingMessage || !newText || isSending) return;
+            if (!editingMessage || !newText || isSending) return false;
             isSending = true;
             sendBtn.disabled = true;
 
@@ -1518,9 +1367,12 @@
                     editedAt: serverTimestamp()
                 });
                 clearComposerMode();
+                showChatStatus();
+                return true;
             } catch (err) {
                 console.error("Edit message error:", err);
-                alert("Could not edit message.");
+                showChatStatus("Your edit wasn't saved. Check your connection and try again.");
+                return false;
             } finally {
                 isSending = false;
                 sendBtn.disabled = false;
@@ -1531,12 +1383,19 @@
             e.preventDefault();
             const text = messageInput.value.trim();
             if (!text) return;
-            messageInput.value = "";
 
             if (editingMessage) {
-                await saveEditedMessage(text);
+                if (await saveEditedMessage(text) && messageInput.value.trim() === text) {
+                    messageInput.value = "";
+                }
             } else {
-                await sendMessagePayload({ text });
+                try {
+                    await sendMessagePayload({ text });
+                    if (messageInput.value.trim() === text) messageInput.value = "";
+                } catch (err) {
+                    console.error("Message send error:", err);
+                    showChatStatus(`Message wasn't sent: ${err.code || err.message}`);
+                }
             }
         };
 
@@ -1545,18 +1404,96 @@
         photoMessageInput.onchange = async () => {
             const file = photoMessageInput.files?.[0];
             photoMessageInput.value = "";
-            if (!file || !currentUserId) return;
-
-            sharePhotoBtn.disabled = true;
-            try {
-                const storageRef = ref(storage, `chatMedia/${chatId}/${currentUserId}_${Date.now()}_${file.name}`);
-                await uploadBytes(storageRef, file);
-                const url = await getDownloadURL(storageRef);
-                await sendMessagePayload({ photoUrl: url });
-            } finally {
-                sharePhotoBtn.disabled = false;
-            }
+            if (file) await startPhotoUpload(file);
         };
+
+        cancelPhotoUploadBtn.onclick = () => activePhotoUpload?.cancel();
+        retryPhotoUploadBtn.onclick = () => {
+            if (lastPhotoFile && !activePhotoUpload) startPhotoUpload(lastPhotoFile);
+        };
+
+        async function startPhotoUpload(file) {
+            if (!currentUserId || activePhotoUpload) return;
+            if (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024) {
+                showChatStatus("Choose an image smaller than 10 MB.");
+                return;
+            }
+
+            lastPhotoFile = file;
+            sharePhotoBtn.disabled = true;
+            chatUploadProgress.hidden = false;
+            chatUploadProgress.value = 0;
+            showChatStatus("Preparing photo…");
+
+            try {
+                let uploadBlob = file;
+                let contentType = file.type || "image/jpeg";
+                let ext = (file.name?.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+
+                try {
+                    const compressed = await compressChatImage(file);
+                    if (compressed && compressed.size < file.size) {
+                        uploadBlob = compressed;
+                        contentType = compressed.type || "image/webp";
+                        ext = contentType.includes("webp") ? "webp" : "jpg";
+                    }
+                } catch (compressErr) {
+                    console.warn("Image compression skipped, uploading original:", compressErr);
+                }
+
+                const storageRef = ref(storage, `chatMedia/${chatId}/${currentUserId}_${Date.now()}.${ext}`);
+                activePhotoUpload = uploadBytesResumable(storageRef, uploadBlob, { contentType });
+                showChatStatus("Uploading photo…", { canCancel: true });
+
+                const snapshot = await new Promise((resolve, reject) => {
+                    activePhotoUpload.on("state_changed", (progress) => {
+                        chatUploadProgress.value = progress.totalBytes
+                            ? (progress.bytesTransferred / progress.totalBytes) * 100
+                            : 0;
+                    }, reject, () => resolve(activePhotoUpload.snapshot));
+                });
+
+                const url = await getDownloadURL(snapshot.ref);
+                await sendMessagePayload({ photoUrl: url });
+                lastPhotoFile = null;
+                showChatStatus();
+            } catch (err) {
+                console.error("Photo upload error:", err);
+                const wasCancelled = err?.code === "storage/canceled";
+                const reason = err?.code || err?.message || "Unknown error";
+                showChatStatus(
+                    wasCancelled
+                        ? "Upload cancelled. Retry or choose another image."
+                        : `Photo failed (${reason}). Check connection/rules and retry.`,
+                    { canRetry: true }
+                );
+            } finally {
+                activePhotoUpload = null;
+                sharePhotoBtn.disabled = false;
+                chatUploadProgress.hidden = true;
+            }
+        }
+
+        async function compressChatImage(file) {
+            const imageUrl = URL.createObjectURL(file);
+            try {
+                const image = new Image();
+                image.src = imageUrl;
+                await image.decode();
+                const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+                const canvas = document.createElement("canvas");
+                canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+                const context = canvas.getContext("2d");
+                if (!context) throw new Error("Canvas 2D unavailable");
+                context.drawImage(image, 0, 0, canvas.width, canvas.height);
+                const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.82));
+                if (blob) return blob;
+                return await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+            } finally {
+                URL.revokeObjectURL(imageUrl);
+            }
+        }
 
         recordVoiceBtn.onclick = async () => {
             if (mediaRecorder && mediaRecorder.state === "recording") {
@@ -1596,6 +1533,7 @@
                 }, 60000);
             } catch (err) {
                 console.error("Microphone error:", err);
+                showChatStatus(`Microphone error: ${err.message}`);
             }
         };
 
@@ -1611,6 +1549,23 @@
                 }
             } catch (e) {
                 console.error("User profile fetch error:", e);
+            }
+        }
+
+        async function clearUnreadChatState() {
+            try {
+                const chatRef = doc(db, "chats", chatId);
+                const chatSnap = await getDoc(chatRef);
+                if (!chatSnap.exists()) return;
+
+                const unreadBy = chatSnap.data().unreadBy;
+                if (unreadBy === currentUserId) {
+                    await updateDoc(chatRef, { unreadBy: deleteField() });
+                } else if (Array.isArray(unreadBy) && unreadBy.includes(currentUserId)) {
+                    await updateDoc(chatRef, { unreadBy: arrayRemove(currentUserId) });
+                }
+            } catch (error) {
+                console.error("Could not clear unread chat state:", error);
             }
         }
 
@@ -1752,6 +1707,7 @@
                 }
                 await fetchCurrentUserProfile();
                 await loadPeerInfo();
+                clearUnreadChatState();
                 listenFriends();
                 listenMessages();
             } else {

@@ -1,6 +1,73 @@
 /*========================================
     UNDERGROUND CHAT - OPTIMIZED STYLESHEET
 ========================================*/
+html {
+  scrollbar-gutter: stable;
+}
+
+.nav-count-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 2;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 2px solid #000;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: #e5484d;
+  font: 700 10px/1 'Outfit', sans-serif;
+  white-space: nowrap;
+}
+
+.mobile-bottom-nav a,
+.rail-nav a {
+  position: relative;
+}
+
+.mobile-bottom-nav .nav-count-badge {
+  top: 0;
+  right: calc(50% - 22px);
+}
+
+.app-sidebar .rail-nav .nav-count-badge {
+  display: inline-flex;
+  top: 4px;
+  right: 12px;
+}
+
+@media (max-width: 1024px) {
+  .app-sidebar .rail-nav .nav-count-badge {
+    top: 0;
+    right: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .shared-mobile-bottom .mobile-bottom-nav {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .shared-mobile-bottom .mobile-bottom-nav a .nav-count-badge {
+    display: inline-flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 :root {
   --green: #3fa9a9; --orange: #FF6138; --red: #FF4D4D; --bg: #000000;
   --site-background-image: url('assets/pic/mobile_background.jpg');
@@ -1035,4 +1102,7 @@ body.tv-glitch { animation: crtShift .2s ease infinite; }
   50% { transform: translate(2px,-1px); filter: opacity(.9); }
   75% { transform: translate(-1px,-1px); filter: brightness(120%); }
   100% { transform: translate(0,0); filter: blur(0); }
+}
+body {
+  min-height: 100dvh;
 }
