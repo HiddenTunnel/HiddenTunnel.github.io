@@ -244,6 +244,10 @@
             doc, 
             setDoc, 
             getDoc,
+            collection,
+            query,
+            where,
+            getDocs,
             serverTimestamp
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
         import { 
@@ -252,7 +256,6 @@
             createUserWithEmailAndPassword,
             updateProfile
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-        import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyARFZiBsFAtgKAtWtMnyka52PORQFolijI",
@@ -267,8 +270,6 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         const auth = getAuth(app);
-        const functions = getFunctions(app);
-        const checkRegistrationUniqueness = httpsCallable(functions, "checkRegistrationUniqueness");
 
         let isGoogleUser = false;
         let uploadedPhotoURL = "";
@@ -438,24 +439,27 @@
                     }
                 }
 
-                if (usernameNeedsCheck || versityIdNeedsCheck) {
-                    const uniquenessResult = await checkRegistrationUniqueness({
-                        username,
-                        usernameLower,
-                        versityId
-                    });
-                    const isUsernameTaken = usernameNeedsCheck && uniquenessResult.data.usernameTaken;
-                    const isDuplicate = versityIdNeedsCheck && uniquenessResult.data.versityIdTaken;
-
-                    if (isDuplicate) {
-                        alert("This student ID is already linked to another account. Please enter a unique ID.");
+                // Direct Firestore uniqueness check (free, no Cloud Functions needed)
+                if (usernameNeedsCheck && currentUser) {
+                    const uSnap = await getDocs(
+                        query(collection(db, "users"), where("usernameLower", "==", usernameLower))
+                    );
+                    const isUsernameTaken = uSnap.docs.some((d) => d.id !== currentUser.uid);
+                    if (isUsernameTaken) {
+                        alert("That username is already taken. Please choose another one.");
                         submitBtn.textContent = "CREATE ACCOUNT";
                         submitBtn.disabled = false;
                         return;
                     }
+                }
 
-                    if (isUsernameTaken) {
-                        alert("That username is already taken. Please choose another one.");
+                if (versityIdNeedsCheck && versityId && currentUser) {
+                    const vSnap = await getDocs(
+                        query(collection(db, "users"), where("versityId", "==", versityId))
+                    );
+                    const isDuplicate = vSnap.docs.some((d) => d.id !== currentUser.uid);
+                    if (isDuplicate) {
+                        alert("This student ID is already linked to another account. Please enter a unique ID.");
                         submitBtn.textContent = "CREATE ACCOUNT";
                         submitBtn.disabled = false;
                         return;
@@ -511,6 +515,6 @@
             }
         });
     </script>
-<script type="module" src="theme.js"></script>
+    <script type="module" src="theme.js"></script>
 </body>
 </html>
