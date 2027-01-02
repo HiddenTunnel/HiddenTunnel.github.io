@@ -421,6 +421,9 @@
                 const usernameChanged = Boolean(oldUsername) &&
                     oldUsername.toLocaleLowerCase() !== usernameLower;
                 const isNewUsername = !oldUsername;
+                const usernameNeedsCheck = !oldUsername || usernameChanged;
+                const versityIdNeedsCheck = !currentProfile ||
+                    (currentProfile.versityId || "") !== versityId;
                 const lastUsernameChange = currentProfile?.usernameChangedAt;
 
                 if (usernameChanged && lastUsernameChange?.toMillis) {
@@ -435,26 +438,28 @@
                     }
                 }
 
-                const uniquenessResult = await checkRegistrationUniqueness({
-                    username,
-                    usernameLower,
-                    versityId
-                });
-                const isUsernameTaken = uniquenessResult.data.usernameTaken;
-                const isDuplicate = uniquenessResult.data.versityIdTaken;
+                if (usernameNeedsCheck || versityIdNeedsCheck) {
+                    const uniquenessResult = await checkRegistrationUniqueness({
+                        username,
+                        usernameLower,
+                        versityId
+                    });
+                    const isUsernameTaken = usernameNeedsCheck && uniquenessResult.data.usernameTaken;
+                    const isDuplicate = versityIdNeedsCheck && uniquenessResult.data.versityIdTaken;
 
-                if (isDuplicate) {
-                    alert("This student ID is already linked to another account. Please enter a unique ID.");
-                    submitBtn.textContent = "CREATE ACCOUNT";
-                    submitBtn.disabled = false;
-                    return;
-                }
+                    if (isDuplicate) {
+                        alert("This student ID is already linked to another account. Please enter a unique ID.");
+                        submitBtn.textContent = "CREATE ACCOUNT";
+                        submitBtn.disabled = false;
+                        return;
+                    }
 
-                if (isUsernameTaken) {
-                    alert("That username is already taken. Please choose another one.");
-                    submitBtn.textContent = "CREATE ACCOUNT";
-                    submitBtn.disabled = false;
-                    return;
+                    if (isUsernameTaken) {
+                        alert("That username is already taken. Please choose another one.");
+                        submitBtn.textContent = "CREATE ACCOUNT";
+                        submitBtn.disabled = false;
+                        return;
+                    }
                 }
 
                 if (!isGoogleUser && !currentUser) {

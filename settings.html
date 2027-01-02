@@ -707,7 +707,7 @@
     <!-- Firebase SDK & Settings Script -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-        import { getAuth, onAuthStateChanged, signOut, deleteUser, EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+        import { getAuth, onAuthStateChanged, signOut, deleteUser, updateProfile, EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
         import { getFirestore, doc, getDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
         import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
@@ -779,7 +779,7 @@
                     userDocData = docSnap.data();
                     const name = userDocData.fullName || userDocData.username || userDocData.name || "Operator";
                     const tag = userDocData.versityId || uid.slice(0, 8);
-                    const photo = userDocData.photo || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80";
+                    const photo = userDocData.photo || userDocData.photoURL || userDocData.avatar || user?.photoURL || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80";
                     const bio = userDocData.bio || userDocData.status || "";
 
                     settingsDisplayName.textContent = name;
@@ -806,31 +806,73 @@
         }
 
         // Photo Upload Handler
-        photoUpload.addEventListener("change", async (e) => {
-            const file = e.target.files[0];
-            if (!file || !activeUid) return;
+       photoUpload.addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file || !activeUid) return;
 
-            statusMessage.textContent = "Uploading new image...";
+    if (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024) {
+        statusMessage.textContent = "Choose an image smaller than 10 MB.";
+        photoUpload.value = "";
+        return;
+    }
+
+    const previousPhoto = settingsAvatar.src;
+    const previewUrl = URL.createObjectURL(file);
+    settingsAvatar.src = previewUrl;
+    statusMessage.textContent = "Optimizing and saving image...";
+    photoUpload.disabled = true;
+
+    try {
+        // Compress to small Base64 JPEG (max 300px) so it fits free inside Firestore
+        const dataUrl = await new Promise(async (resolve, reject) => {
+            const imageUrl = URL.createObjectURL(file);
             try {
-                const storageRef = ref(storage, "avatars/" + activeUid);
-                await uploadBytes(storageRef, file);
-                const url = await getDownloadURL(storageRef);
+                const image = new Image();
+                image.src = imageUrl;
+                await image.decode();
 
-                await updateDoc(doc(db, "users", activeUid), {
-                    photo: url
-                });
+                const scale = Math.min(1, 300 / Math.max(image.naturalWidth, image.naturalHeight));
+                const canvas = document.createElement("canvas");
+                canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
 
-                settingsAvatar.src = url;
-                if (mobileTopAvatar) mobileTopAvatar.src = url;
-                if (desktopTopAvatar) desktopTopAvatar.src = url;
+                const context = canvas.getContext("2d");
+                if (!context) throw new Error("Image compression is unavailable.");
+                context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
-                statusMessage.textContent = "Profile photo updated successfully!";
-                setTimeout(() => { statusMessage.textContent = ""; }, 3000);
+                resolve(canvas.toDataURL("image/jpeg", 0.72));
             } catch (err) {
-                console.error("Error uploading photo:", err);
-                statusMessage.textContent = "Failed to upload image.";
+                reject(err);
+            } finally {
+                URL.revokeObjectURL(imageUrl);
             }
         });
+
+        await updateDoc(doc(db, "users", activeUid), {
+            photo: dataUrl,
+            photoURL: dataUrl,
+            avatar: dataUrl
+        });
+
+        settingsAvatar.src = dataUrl;
+        if (mobileTopAvatar) mobileTopAvatar.src = dataUrl;
+        if (desktopTopAvatar) desktopTopAvatar.src = dataUrl;
+        localStorage.setItem("ug_user_avatar_cache", dataUrl);
+        userDocData = { ...userDocData, photo: dataUrl, photoURL: dataUrl, avatar: dataUrl };
+
+        statusMessage.textContent = "Profile photo updated successfully!";
+        setTimeout(() => { statusMessage.textContent = ""; }, 3000);
+    } catch (err) {
+        console.error("Error saving photo:", err);
+        settingsAvatar.src = previousPhoto;
+        statusMessage.textContent = `Photo update failed: ${err.message || "Try again."}`;
+    } finally {
+        URL.revokeObjectURL(previewUrl);
+        photoUpload.disabled = false;
+        photoUpload.value = "";
+    }
+});
+
 
         notificationsToggle?.addEventListener('change', async () => {
             const enabled = notificationsToggle.checked;
@@ -875,6 +917,8 @@
 
                 await updateDoc(userRef, {
                     fullName: newName,
+                    name: newName,
+                    displayName: newName,
                     bio: newBio,
                     status: newBio
                 });
@@ -882,6 +926,12 @@
                 localStorage.setItem('ug_username', newName);
 
                 settingsDisplayName.textContent = newName;
+                userDocData = { ...userDocData, fullName: newName, name: newName, displayName: newName, bio: newBio, status: newBio };
+                if (currentUser) {
+                    await updateProfile(currentUser, { displayName: newName }).catch((error) =>
+                        console.warn("Could not update Firebase Auth display name:", error)
+                    );
+                }
                 statusMessage.textContent = "Signal updated successfully!";
                 setTimeout(() => { statusMessage.textContent = ""; }, 3000);
             } catch (err) {
