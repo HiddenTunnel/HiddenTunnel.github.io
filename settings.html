@@ -876,6 +876,15 @@
 
         notificationsToggle?.addEventListener('change', async () => {
             const enabled = notificationsToggle.checked;
+            if (
+                enabled &&
+                window.NativeAuth?.isPushAvailable &&
+                !window.NativeAuth.isPushAvailable()
+            ) {
+                notificationsToggle.checked = false;
+                statusMessage.textContent = "Push notifications are not configured in this app build.";
+                return;
+            }
             localStorage.setItem('ug_notifications_enabled', enabled);
             try {
                 if (currentUser) {

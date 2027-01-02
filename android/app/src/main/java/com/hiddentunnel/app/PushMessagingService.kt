@@ -37,6 +37,8 @@ class PushMessagingService : FirebaseMessagingService() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
+            .setVibrate(longArrayOf(0, 180, 100, 180))
+            .setDefaults(NotificationCompat.DEFAULT_SOUND)
             .build()
 
         NotificationManagerCompat.from(this).notify(System.currentTimeMillis().toInt(), notification)

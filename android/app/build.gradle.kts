@@ -1,7 +1,32 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("com.google.gms.google-services")
+}
+
+val googleServicesFile = file("google-services.json")
+val googleServices = if (googleServicesFile.isFile) {
+    runCatching {
+        groovy.json.JsonSlurper().parse(googleServicesFile) as? Map<*, *>
+    }.getOrNull()
+} else {
+    null
+}
+val googleServiceClient = (googleServices?.get("client") as? List<*>)
+    ?.mapNotNull { it as? Map<*, *> }
+    ?.firstOrNull { client ->
+        val clientInfo = client["client_info"] as? Map<*, *>
+        val androidInfo = clientInfo?.get("android_client_info") as? Map<*, *>
+        androidInfo?.get("package_name") == "com.hiddentunnel.app"
+    }
+val googleWebClientId = ((googleServiceClient?.get("oauth_client") as? List<*>)
+    ?.mapNotNull { it as? Map<*, *> }
+    ?.firstOrNull { it["client_type"].toString() == "3" }
+    ?.get("client_id") as? String).orEmpty()
+val hasFirebaseConfig = googleServiceClient != null
+val hasGoogleSignIn = hasFirebaseConfig && googleWebClientId.isNotBlank()
+
+if (hasFirebaseConfig) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 android {
@@ -14,6 +39,17 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+        buildConfigField("boolean", "HAS_FIREBASE_CONFIG", hasFirebaseConfig.toString())
+        buildConfigField("boolean", "HAS_GOOGLE_SIGN_IN", hasGoogleSignIn.toString())
+        buildConfigField(
+            "String",
+            "GOOGLE_WEB_CLIENT_ID",
+            groovy.json.JsonOutput.toJson(googleWebClientId)
+        )
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 }
 

@@ -314,6 +314,16 @@ if (googleLoginBtn) {
             await setPersistence(auth, browserLocalPersistence);
 
             if (window.NativeAuth?.signInWithGoogle) {
+                if (
+                    typeof window.NativeAuth.isGoogleSignInAvailable === "function" &&
+                    !window.NativeAuth.isGoogleSignInAvailable()
+                ) {
+                    resetGoogleButton();
+                    showUsernameLoginError(
+                        "Google sign-in is not configured in this app build. Use username and password."
+                    );
+                    return;
+                }
                 isProcessing = true;
                 window.NativeAuth.signInWithGoogle();
                 return;

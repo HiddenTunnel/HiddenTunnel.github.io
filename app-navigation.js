@@ -211,7 +211,11 @@ async function watchDeveloperAccess() {
     onAuthStateChanged(auth, (user) => {
       activeUserId = user?.uid || null;
       watchUnreadCounts(activeUserId || localStorage.getItem("ug_current_user_id"));
-      if (activeUserId && window.NativeAuth?.getFcmToken) {
+      if (
+        activeUserId &&
+        window.NativeAuth?.getFcmToken &&
+        window.NativeAuth.isPushAvailable?.() !== false
+      ) {
         window.NativeAuth.getFcmToken();
       }
       if (activeUserId && pushToken) {

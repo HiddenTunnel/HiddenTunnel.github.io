@@ -11,7 +11,36 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;900&family=Permanent+Marker&display=swap" rel="stylesheet">
     
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="sidebar.css">
     <style>
+        .create-account-page .account-header nav {
+            max-width: 1200px;
+        }
+
+        .create-account-page .account-header ul {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            list-style: none;
+        }
+
+        .create-account-page .account-header ul a {
+            display: block;
+            padding: 8px 14px;
+            border-radius: 999px;
+            color: #aaa;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .create-account-page .account-header ul a:hover,
+        .create-account-page .account-header ul a:focus-visible {
+            color: var(--green, #3FA9A9);
+            background: rgba(63, 169, 169, 0.1);
+        }
+
         .form-container {
             max-width: 480px;
             margin: 110px auto 50px auto;
@@ -57,9 +86,7 @@
         }
 
         .input-group input[type="text"],
-        .input-group input[type="email"],
-        .input-group input[type="password"],
-        .input-group input[type="tel"] {
+        .input-group input[type="password"] {
             width: 100%;
             background: #181818;
             border: 1px solid rgba(255, 255, 255, 0.15);
@@ -166,18 +193,61 @@
             transform: translateY(-2px);
             box-shadow: 0 0 35px rgba(63, 169, 169, 0.6);
         }
+
+        .login-link {
+            margin-top: 20px;
+            color: #a5a5a5;
+            text-align: center;
+            font-size: 0.88rem;
+        }
+
+        .login-link a {
+            color: var(--green, #3FA9A9);
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        @media (max-width: 768px) {
+            .create-account-page header.account-header {
+                display: none;
+            }
+
+            .create-account-page .form-container {
+                width: min(100% - 24px, 480px);
+                margin: 24px auto 0;
+                padding: 28px 20px;
+            }
+
+            .create-account-page .shared-mobile-bottom {
+                display: block;
+                position: fixed;
+                inset: auto 0 0;
+                z-index: 1000;
+                padding-bottom: env(safe-area-inset-bottom);
+            }
+
+            .create-account-page .shared-mobile-bottom .mobile-bottom-nav {
+                display: flex;
+                min-height: 56px;
+                padding: 8px 4px;
+            }
+
+            .create-account-page {
+                padding-bottom: calc(64px + env(safe-area-inset-bottom));
+            }
+        }
     </style>
 </head>
-<body>
+<body class="create-account-page">
     <div class="noise"></div>
 
-    <header>
+    <header class="account-header">
         <nav>
             <a href="index.html" class="logo">
                 UNDERGROUND
                 <span>CHAT</span>
             </a>
-            <ul>
+            <ul aria-label="Main navigation">
                 <li><a href="index.html">Home</a></li>
                 <li><a href="user.html">Chat</a></li>
                 <li><a href="community.html">Community</a></li>
@@ -188,53 +258,36 @@
 
     <main class="form-container">
         <h1>CREATE YOUR <span>ACCOUNT</span></h1>
-        <p>Choose a username to use whenever you log in</p>
+        <p>Just choose a username and password. Add a profile photo if you like.</p>
 
         <form id="createAccountForm">
             <div class="photo-upload-wrapper">
-                <div class="photo-preview" id="photoPreviewContainer" onclick="document.getElementById('photoInput').click()">
+                <div class="photo-preview" id="photoPreviewContainer" role="button" tabindex="0" aria-label="Choose an optional profile photo">
                     <span id="previewPlaceholder">Click to upload photo</span>
                     <img id="imagePreview" alt="Profile Preview">
                 </div>
-                <label for="photoInput" class="upload-btn-label">Choose JPG / PNG</label>
-                <input type="file" id="photoInput" accept="image/jpeg, image/png">
-            </div>
-
-            <div class="input-group">
-                <label for="fullName">Full Name</label>
-                <input type="text" id="fullName" placeholder="Enter Full Name" required>
+                <label for="photoInput" class="upload-btn-label">Add photo (optional)</label>
+                <input type="file" id="photoInput" accept="image/jpeg, image/png, image/webp">
             </div>
 
             <div class="input-group">
                 <label for="username">Username</label>
                 <input type="text" id="username" placeholder="Choose a username" minlength="3" maxlength="20" pattern="[A-Za-z0-9._]{3,20}" title="Use 3–20 letters, numbers, periods, or underscores" autocomplete="username" autocapitalize="none" required>
-                <span class="input-hint">3–20 letters, numbers, periods, or underscores. This is your login name and must be different from your full name. You can change it once every 30 days.</span>
-            </div>
-
-            <div class="input-group">
-                <label for="email">Email Address</label>
-                <input type="email" id="email" placeholder="name@example.com" required>
+                <span class="input-hint">3–20 letters, numbers, periods, or underscores.</span>
             </div>
 
             <div class="input-group" id="passwordGroup">
                 <label for="password">Password</label>
-                <input type="password" id="password" minlength="6" placeholder="At least 6 characters">
-            </div>
-
-            <div class="input-group">
-                <label for="phone">Phone Number</label>
-                <input type="tel" id="phone" placeholder="Optional">
-            </div>
-
-            <div class="input-group">
-                <label for="versityId">IUBAT Student ID</label>
-                <input type="text" id="versityId" placeholder="Optional" maxlength="8" pattern="[0-9]{8}" title="If provided, enter exactly 8 digits">
-                <span class="input-hint">Optional profile information. Your username is used to log in.</span>
+                <input type="password" id="password" minlength="6" placeholder="At least 6 characters" autocomplete="new-password">
+                <span class="input-hint" id="passwordHint">Use at least 6 characters.</span>
             </div>
 
             <button type="submit" id="submitBtn" class="submit-btn">CREATE ACCOUNT</button>
         </form>
+        <div class="login-link">Already have an account? <a href="login.html">Log in</a></div>
     </main>
+
+    <div class="shared-mobile-bottom" aria-label="Mobile navigation"></div>
 
     <!-- FIREBASE SDKs -->
     <script type="module">
@@ -242,19 +295,19 @@
         import { 
             getFirestore, 
             doc, 
-            setDoc, 
             getDoc,
-            collection,
-            query,
-            where,
-            getDocs,
+            runTransaction,
             serverTimestamp
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
         import { 
             getAuth, 
             onAuthStateChanged,
             createUserWithEmailAndPassword,
-            updateProfile
+            EmailAuthProvider,
+            linkWithCredential,
+            updateEmail,
+            updateProfile,
+            deleteUser
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
         const firebaseConfig = {
@@ -271,32 +324,40 @@
         const db = getFirestore(app);
         const auth = getAuth(app);
 
-        let isGoogleUser = false;
+        let needsPasswordSetup = false;
         let uploadedPhotoURL = "";
         let photoWasChanged = false;
         const CLOUD_NAME = "z1vtvdmj";
         const UPLOAD_PRESET = "urbaun_chat";
         
         const photoInput = document.getElementById('photoInput');
+        const photoPreviewContainer = document.getElementById('photoPreviewContainer');
         const imagePreview = document.getElementById('imagePreview');
         const previewPlaceholder = document.getElementById('previewPlaceholder');
-        const fullNameInput = document.getElementById('fullName');
         const usernameInput = document.getElementById('username');
-        const emailInput = document.getElementById('email');
         const passwordInput = document.getElementById('password');
         const passwordGroup = document.getElementById('passwordGroup');
+        const passwordHint = document.getElementById('passwordHint');
+
+        const hasPasswordProvider = (user) =>
+            user?.providerData?.some((provider) => provider.providerId === "password") || false;
+
+        photoPreviewContainer.addEventListener("click", () => photoInput.click());
+        photoPreviewContainer.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                photoInput.click();
+            }
+        });
 
         onAuthStateChanged(auth, async (user) => {
             if (user) {
-                isGoogleUser = true;
-                fullNameInput.value = user.displayName || "";
-                fullNameInput.readOnly = false;
-
-                emailInput.value = user.email || "";
-                emailInput.readOnly = true;
-
-                passwordGroup.style.display = "none";
-                passwordInput.removeAttribute("required");
+                needsPasswordSetup = !hasPasswordProvider(user);
+                passwordGroup.style.display = needsPasswordSetup ? "flex" : "none";
+                passwordInput.required = needsPasswordSetup;
+                passwordHint.textContent = needsPasswordSetup
+                    ? "Set a password to enable username and password sign-in."
+                    : "Username and password sign-in is already enabled.";
 
                 if (user.photoURL) {
                     imagePreview.src = user.photoURL;
@@ -309,10 +370,7 @@
                     const profileSnap = await getDoc(doc(db, "users", user.uid));
                     if (profileSnap.exists()) {
                         const profile = profileSnap.data();
-                        if (profile.fullName) fullNameInput.value = profile.fullName;
                         if (profile.username) usernameInput.value = profile.username;
-                        if (profile.versityId) document.getElementById("versityId").value = profile.versityId;
-                        if (profile.phone) document.getElementById("phone").value = profile.phone;
                         const existingPhoto = profile.photo || profile.photoURL || profile.avatar || user.photoURL;
                         if (existingPhoto && !photoWasChanged) {
                             uploadedPhotoURL = existingPhoto;
@@ -325,11 +383,10 @@
                     console.error("Could not load existing profile:", error);
                 }
             } else {
-                isGoogleUser = false;
-                fullNameInput.readOnly = false;
-                emailInput.readOnly = false;
+                needsPasswordSetup = false;
                 passwordGroup.style.display = "flex";
-                passwordInput.setAttribute("required", "true");
+                passwordInput.required = true;
+                passwordHint.textContent = "Use at least 6 characters.";
             }
         });
 
@@ -338,12 +395,16 @@
             if (!file) return;
             photoWasChanged = true;
 
-            if (!file.type.startsWith("image/")) {
-                alert("Please select a valid image file.");
+            if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 8 * 1024 * 1024) {
+                alert("Choose a JPG, PNG, or WebP image smaller than 8 MB.");
                 e.target.value = "";
                 return;
             }
 
+            const previewUrl = URL.createObjectURL(file);
+            imagePreview.src = previewUrl;
+            imagePreview.style.display = "block";
+            previewPlaceholder.style.display = "none";
             const submitBtn = document.getElementById("submitBtn");
             submitBtn.disabled = true;
             submitBtn.textContent = "UPLOADING PHOTO...";
@@ -370,47 +431,46 @@
 
                 uploadedPhotoURL = data.secure_url;
                 imagePreview.src = uploadedPhotoURL;
-                imagePreview.style.display = "block";
-                previewPlaceholder.style.display = "none";
                 submitBtn.disabled = false;
                 submitBtn.textContent = "CREATE ACCOUNT";
 
             } catch (error) {
                 console.error(error);
                 alert(error.message);
+                uploadedPhotoURL = "";
+                imagePreview.removeAttribute("src");
+                imagePreview.style.display = "none";
                 previewPlaceholder.textContent = "Click to upload photo";
+                previewPlaceholder.style.display = "block";
                 submitBtn.disabled = false;
                 submitBtn.textContent = "CREATE ACCOUNT";
+            } finally {
+                URL.revokeObjectURL(previewUrl);
             }
         });
 
         document.getElementById('createAccountForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const submitBtn = document.getElementById('submitBtn');
-            const versityId = document.getElementById('versityId').value.trim();
             const username = usernameInput.value.trim();
             const usernameLower = username.toLocaleLowerCase();
-            const fullName = fullNameInput.value.trim();
-            const comparableUsername = usernameLower.replace(/[\s._-]+/g, "");
-            const comparableFullName = fullName.toLocaleLowerCase().replace(/[\s._-]+/g, "");
+            const password = passwordInput.value;
 
             if (!/^[A-Za-z0-9._]{3,20}$/.test(username)) {
                 alert("Username must be 3–20 characters and use only letters, numbers, periods, or underscores.");
                 return;
             }
 
-            if (comparableUsername && comparableUsername === comparableFullName) {
-                alert("Your username must be different from your full name.");
+            if ((!auth.currentUser || needsPasswordSetup) && password.length < 6) {
+                alert("Password must be at least 6 characters.");
                 return;
             }
 
-            if (versityId && !/^\d{8}$/.test(versityId)) {
-                alert("Student ID must be exactly 8 digits, or leave it blank.");
-                return;
-            }
-
-            submitBtn.textContent = "CHECKING ACCOUNT DETAILS...";
+            submitBtn.textContent = "CREATING ACCOUNT...";
             submitBtn.disabled = true;
+            let createdAuthUser = null;
+            let reservedUsernameByThisAttempt = false;
+            let reservedUsernameRef = null;
 
             try {
                 let currentUser = auth.currentUser;
@@ -421,11 +481,8 @@
                 const oldUsername = currentProfile?.usernameLower || currentProfile?.username || "";
                 const usernameChanged = Boolean(oldUsername) &&
                     oldUsername.toLocaleLowerCase() !== usernameLower;
-                const isNewUsername = !oldUsername;
-                const usernameNeedsCheck = !oldUsername || usernameChanged;
-                const versityIdNeedsCheck = !currentProfile ||
-                    (currentProfile.versityId || "") !== versityId;
                 const lastUsernameChange = currentProfile?.usernameChangedAt;
+                const linkingPassword = Boolean(currentUser && !hasPasswordProvider(currentUser));
 
                 if (usernameChanged && lastUsernameChange?.toMillis) {
                     const daysSinceUsernameChange =
@@ -439,82 +496,168 @@
                     }
                 }
 
-                // Direct Firestore uniqueness check (free, no Cloud Functions needed)
-                if (usernameNeedsCheck && currentUser) {
-                    const uSnap = await getDocs(
-                        query(collection(db, "users"), where("usernameLower", "==", usernameLower))
-                    );
-                    const isUsernameTaken = uSnap.docs.some((d) => d.id !== currentUser.uid);
-                    if (isUsernameTaken) {
-                        alert("That username is already taken. Please choose another one.");
-                        submitBtn.textContent = "CREATE ACCOUNT";
-                        submitBtn.disabled = false;
-                        return;
-                    }
+                if (
+                    currentUser &&
+                    hasPasswordProvider(currentUser) &&
+                    usernameChanged
+                ) {
+                    alert("This username is your password login. It cannot be changed here without changing your login email too.");
+                    submitBtn.textContent = "CREATE ACCOUNT";
+                    submitBtn.disabled = false;
+                    return;
                 }
 
-                if (versityIdNeedsCheck && versityId && currentUser) {
-                    const vSnap = await getDocs(
-                        query(collection(db, "users"), where("versityId", "==", versityId))
-                    );
-                    const isDuplicate = vSnap.docs.some((d) => d.id !== currentUser.uid);
-                    if (isDuplicate) {
-                        alert("This student ID is already linked to another account. Please enter a unique ID.");
-                        submitBtn.textContent = "CREATE ACCOUNT";
-                        submitBtn.disabled = false;
-                        return;
-                    }
-                }
-
-                if (!isGoogleUser && !currentUser) {
-                    submitBtn.textContent = "CREATING AUTH ACCOUNT...";
-                    const providerEmail = emailInput.value.trim();
-                    const password = passwordInput.value;
-                    
-                    const userCredential = await createUserWithEmailAndPassword(auth, providerEmail, password);
+                if (!currentUser) {
+                    const loginEmail = `${usernameLower}@hiddentunnel.local`;
+                    const userCredential = await createUserWithEmailAndPassword(auth, loginEmail, password);
                     currentUser = userCredential.user;
+                    createdAuthUser = currentUser;
+                } else if (linkingPassword) {
+                    const loginEmail = `${usernameLower}@hiddentunnel.local`;
+                    reservedUsernameRef = doc(db, "usernameIndex", usernameLower);
+                    reservedUsernameByThisAttempt = await runTransaction(db, async (transaction) => {
+                        const usernameSnapshot = await transaction.get(reservedUsernameRef);
+                        if (
+                            usernameSnapshot.exists() &&
+                            usernameSnapshot.data().uid !== currentUser.uid
+                        ) {
+                            throw new Error("That username is already taken. Please choose another one.");
+                        }
+                        if (!usernameSnapshot.exists()) {
+                            transaction.set(reservedUsernameRef, { uid: currentUser.uid });
+                            return true;
+                        }
+                        return false;
+                    });
+
+                    try {
+                        const credential = EmailAuthProvider.credential(loginEmail, password);
+                        currentUser = (await linkWithCredential(currentUser, credential)).user;
+                        if (currentUser.email !== loginEmail) {
+                            await updateEmail(currentUser, loginEmail);
+                        }
+                    } catch (linkError) {
+                        if (reservedUsernameByThisAttempt) {
+                            try {
+                                await runTransaction(db, async (transaction) => {
+                                    const usernameSnapshot = await transaction.get(reservedUsernameRef);
+                                    if (
+                                        usernameSnapshot.exists() &&
+                                        usernameSnapshot.data().uid === currentUser.uid
+                                    ) {
+                                        transaction.delete(reservedUsernameRef);
+                                    }
+                                });
+                            } catch (cleanupError) {
+                                console.error("Could not release the reserved username after password linking failed:", cleanupError);
+                                throw new Error("Password setup failed and the username reservation could not be released. Please contact support.");
+                            }
+                        }
+                        throw linkError;
+                    }
                 }
 
                 submitBtn.textContent = "SAVING TO CLOUD...";
-
+                const profileRef = doc(db, "users", currentUser.uid);
+                const usernameRef = doc(db, "usernameIndex", usernameLower);
+                const oldUsernameRef = oldUsername && oldUsername.toLocaleLowerCase() !== usernameLower
+                    ? doc(db, "usernameIndex", oldUsername.toLocaleLowerCase())
+                    : null;
+                const defaultPhoto = "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=250&q=80";
+                const photo = uploadedPhotoURL ||
+                    currentProfile?.photo ||
+                    currentProfile?.photoURL ||
+                    currentProfile?.avatar ||
+                    currentUser.photoURL ||
+                    defaultPhoto;
+                const displayName = currentProfile?.fullName ||
+                    currentProfile?.name ||
+                    currentUser.displayName ||
+                    username;
                 const profileData = {
-                    fullName: fullName,
+                    uid: currentUser.uid,
+                    fullName: displayName,
+                    name: displayName,
+                    displayName,
                     username: username,
                     usernameLower: usernameLower,
-                    ...(usernameChanged || isNewUsername ? { usernameChangedAt: serverTimestamp() } : {}),
+                    ...(usernameChanged || !oldUsername ? { usernameChangedAt: serverTimestamp() } : {}),
                     authEmail: currentUser.email || "",
-                    email: emailInput.value.trim(),
-                    phone: document.getElementById('phone').value.trim() || "",
-                    versityId: versityId,
-                    photo: uploadedPhotoURL || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=250&q=80",
-                    photoURL: uploadedPhotoURL || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=250&q=80",
-                    avatar: uploadedPhotoURL || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=250&q=80"
+                    email: currentUser.email || "",
+                    phone: currentProfile?.phone || "",
+                    versityId: currentProfile?.versityId || "",
+                    photo,
+                    photoURL: photo,
+                    avatar: photo
                 };
 
-                await setDoc(doc(db, "users", currentUser.uid), {
-                    ...profileData,
-                    uid: currentUser.uid
-                }, { merge: true });
+                await runTransaction(db, async (transaction) => {
+                    const profileSnapshot = await transaction.get(profileRef);
+                    const usernameSnapshot = await transaction.get(usernameRef);
+                    const oldUsernameSnapshot = oldUsernameRef
+                        ? await transaction.get(oldUsernameRef)
+                        : null;
 
-                if (uploadedPhotoURL) {
-                    await updateProfile(currentUser, {
-                        photoURL: uploadedPhotoURL
-                    }).catch((error) => console.warn("Could not update Firebase Auth photo:", error));
-                }
+                    if (usernameSnapshot.exists() && usernameSnapshot.data().uid !== currentUser.uid) {
+                        throw new Error("That username is already taken. Please choose another one.");
+                    }
+
+                    if (profileSnapshot.exists()) {
+                        const latestProfile = profileSnapshot.data();
+                        const latestUsername = latestProfile.usernameLower || latestProfile.username || "";
+                        if (
+                            latestUsername &&
+                            latestUsername.toLocaleLowerCase() !== usernameLower &&
+                            latestProfile.usernameChangedAt?.toMillis
+                        ) {
+                            const daysSinceChange =
+                                (Date.now() - latestProfile.usernameChangedAt.toMillis()) / (1000 * 60 * 60 * 24);
+                            if (daysSinceChange < 30) {
+                                throw new Error(`You can change your username again in ${Math.ceil(30 - daysSinceChange)} days.`);
+                            }
+                        }
+                    }
+
+                    transaction.set(usernameRef, { uid: currentUser.uid });
+                    transaction.set(profileRef, profileData, { merge: true });
+                    if (oldUsernameSnapshot?.exists() && oldUsernameSnapshot.data().uid === currentUser.uid) {
+                        transaction.delete(oldUsernameRef);
+                    }
+                });
+
+                await updateProfile(currentUser, {
+                    displayName,
+                    ...(uploadedPhotoURL ? { photoURL: uploadedPhotoURL } : {})
+                }).catch((error) => console.warn("Could not update Firebase Auth profile:", error));
 
                 localStorage.setItem("ug_current_user_id", currentUser.uid);
-                localStorage.setItem("ug_user_avatar_cache", profileData.photo);
-                window.location.href = 'id.html';
+                localStorage.setItem("ug_user_avatar_cache", photo);
+                window.location.replace('index.html');
 
             } catch (error) {
                 console.error("Firebase Error:", error);
-                alert("Error: " + error.message);
-
+                if (createdAuthUser && auth.currentUser?.uid === createdAuthUser.uid) {
+                    try {
+                        await deleteUser(createdAuthUser);
+                    } catch (cleanupError) {
+                        console.error("Could not remove incomplete auth account:", cleanupError);
+                    }
+                }
+                const message = error.code === "auth/email-already-in-use"
+                    || error.code === "auth/credential-already-in-use"
+                    ? "That username is already registered. Choose another username or log in to the existing account."
+                    : error.code === "auth/requires-recent-login"
+                        ? "Please sign in again, then retry setting up your password."
+                    : error.message?.toLowerCase().includes("username")
+                        ? error.message
+                        : error.message || "Could not create your account. Check your connection and try again.";
+                alert(message);
                 submitBtn.textContent = "CREATE ACCOUNT";
                 submitBtn.disabled = false;
             }
         });
     </script>
+    <script type="module" src="app-navigation.js"></script>
     <script type="module" src="theme.js"></script>
 </body>
 </html>
